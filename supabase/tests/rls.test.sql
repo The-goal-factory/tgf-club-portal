@@ -1,0 +1,177 @@
+-- Row level security tests by role. Run after the migrations and seed (see scripts/test-db.sh).
+-- Roles: TGF admin, club A admin (York PA FC), coach of club A (York U12 Boys), coach of club B (Lancaster U13 Girls).
+-- Every check raises an exception on failure, so psql exits non-zero and CI fails.
+\set ON_ERROR_STOP on
+\pset tuples_only on
+\pset format unaligned
+
+create schema if not exists tests;
+
+create or replace function tests.ok(cond boolean, label text) returns void language plpgsql as $$
+begin
+  if cond is distinct from true then raise exception 'FAIL: %', label; end if;
+  raise notice 'ok - %', label;
+end $$;
+
+-- Runs a statement that must be rejected (exception) by RLS, a trigger or a grant.
+create or replace function tests.denied(stmt text, label text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    raise notice 'ok - % (denied: %)', label, sqlerrm;
+    return;
+  end;
+  raise exception 'FAIL: % (statement was allowed)', label;
+end $$;
+
+-- Runs an UPDATE/DELETE that must silently affect 0 rows (row hidden by RLS).
+create or replace function tests.no_rows(stmt text, label text) returns void language plpgsql as $$
+declare n int;
+begin
+  execute stmt;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: % (% rows affected)', label, n; end if;
+  raise notice 'ok - %', label;
+end $$;
+
+grant usage on schema tests to authenticated, service_role;
+grant execute on all functions in schema tests to authenticated, service_role;
+
+-- Fixtures (as superuser) ------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'ops@tgf.test',      '{"full_name":"TGF Ops"}'),
+  ('aaaaaaaa-0000-0000-0000-000000000002', 'admin@york.test',   '{"full_name":"York Admin"}'),
+  ('aaaaaaaa-0000-0000-0000-000000000003', 'coach@york.test',   '{"full_name":"York Coach"}'),
+  ('aaaaaaaa-0000-0000-0000-000000000004', 'coach@lanc.test',   '{"full_name":"Lancaster Coach"}');
+
+update public.profiles set is_tgf_admin = true where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+
+insert into public.memberships (user_id, club_id, team_id, role) values
+  ('aaaaaaaa-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000001', null, 'club_admin'),
+  ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000001', '33333333-0000-0000-0000-000000000002', 'coach'),
+  ('aaaaaaaa-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000004', 'coach');
+
+insert into public.players (id, team_id, first_name, last_name, jersey_number)
+values ('99999999-0000-0000-0000-000000000004', '33333333-0000-0000-0000-000000000004', 'Lancaster', 'Player', 9);
+
+-- One order per club, created as superuser.
+insert into public.team_orders (id, title, club_id, team_id, created_by, status) values
+  ('77777777-0000-0000-0000-00000000000a', 'York U12 kits', '11111111-0000-0000-0000-000000000001',
+   '33333333-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000003', 'draft'),
+  ('77777777-0000-0000-0000-00000000000b', 'Lancaster U13 kits', '11111111-0000-0000-0000-000000000002',
+   '33333333-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-000000000004', 'draft');
+
+-- A York catalog item to build lines from.
+create temporary table fx as
+select i.id as item_id, (select v.id from public.product_variants v where v.product_id = i.product_id limit 1) as variant_id
+from public.club_catalog_items i where i.club_id = '11111111-0000-0000-0000-000000000001' limit 1;
+grant select on fx to authenticated;
+
+set role authenticated;
+
+-- Coach of club A ---------------------------------------------------------------
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.ok((select count(*) from public.clubs) = 1, 'coach A sees only club A');
+select from tests.ok((select count(*) from public.teams) = 1, 'coach A sees only own team');
+select from tests.ok((select count(*) from public.players where team_id = '33333333-0000-0000-0000-000000000004') = 0,
+                'coach A cannot see club B players');
+select from tests.ok((select count(*) from public.team_orders) = 1, 'coach A sees only own team orders');
+select from tests.no_rows($$update public.team_orders set title = 'x' where id = '77777777-0000-0000-0000-00000000000b'$$,
+                     'coach A cannot edit club B order');
+select from tests.no_rows($$delete from public.players where team_id = '33333333-0000-0000-0000-000000000004'$$,
+                     'coach A cannot delete club B players');
+select from tests.denied($$insert into public.team_orders (title, club_id, team_id, created_by)
+  values ('hack', '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000004',
+          'aaaaaaaa-0000-0000-0000-000000000003')$$, 'coach A cannot create an order for club B');
+select from tests.denied($$insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
+  select '77777777-0000-0000-0000-00000000000b', 'x', item_id, variant_id, 1, 1 from fx$$,
+  'coach A cannot add lines to club B order');
+
+-- Lines on own draft are allowed; after submit they are locked.
+insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
+select '77777777-0000-0000-0000-00000000000a', 'Liam Carter', item_id, variant_id, 1, 38 from fx;
+select from tests.ok((select count(*) from public.team_order_lines) = 1, 'coach A adds a line to own draft');
+update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select status = 'submitted' and submitted_at is not null from public.team_orders
+                 where id = '77777777-0000-0000-0000-00000000000a'), 'coach A submits own order');
+select from tests.no_rows($$update public.team_order_lines set quantity = 5$$, 'coach A cannot edit lines after submit');
+select from tests.no_rows($$delete from public.team_order_lines$$, 'coach A cannot delete lines after submit');
+select from tests.denied($$insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
+  select '77777777-0000-0000-0000-00000000000a', 'late', item_id, variant_id, 1, 38 from fx$$,
+  'coach A cannot add lines after submit');
+select from tests.no_rows($$update public.team_orders set status = 'confirmed' where id = '77777777-0000-0000-0000-00000000000a'$$,
+                     'coach A cannot approve own order');
+select from tests.denied($$update public.profiles set is_tgf_admin = true where id = auth.uid()$$,
+                    'coach A cannot make himself TGF admin');
+select from tests.denied($$select public.sync_shopify_product('{}'::jsonb)$$, 'coach A cannot run Shopify sync functions');
+
+-- Coach of club B ---------------------------------------------------------------
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000004', false);
+select from tests.ok((select count(*) from public.team_orders where club_id = '11111111-0000-0000-0000-000000000001') = 0,
+                'coach B cannot see club A orders');
+select from tests.ok((select count(*) from public.team_order_lines) = 0, 'coach B cannot see club A order lines');
+select from tests.ok((select count(*) from public.players where team_id = '33333333-0000-0000-0000-000000000002') = 0,
+                'coach B cannot see club A players');
+select from tests.ok((select count(*) from public.club_catalog_items where club_id = '11111111-0000-0000-0000-000000000001') = 0,
+                'coach B cannot see club A prices');
+select from tests.ok((select count(*) from public.profiles) = 1, 'coach B sees only own profile');
+
+-- Club A admin ----------------------------------------------------------------------
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.ok((select count(*) from public.teams) = 3, 'club A admin sees all club A teams');
+select from tests.ok((select count(*) from public.team_orders) = 1, 'club A admin sees club A orders only');
+select from tests.ok((select count(*) from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000004') = 0,
+                'club A admin cannot see club B users');
+select from tests.no_rows($$update public.team_orders set title = 'x' where id = '77777777-0000-0000-0000-00000000000b'$$,
+                     'club A admin cannot edit club B order');
+select from tests.ok((select count(*) from public.individual_orders) = 0, 'club A admin sees no other club parent orders');
+
+-- TGF admin ------------------------------------------------------------------------
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+select from tests.ok((select count(*) from public.team_orders) = 2, 'TGF sees every club order');
+update public.team_orders set status = 'payment_pending', payment_method = 'invoice'
+where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select status = 'payment_pending' from public.team_orders where id = '77777777-0000-0000-0000-00000000000a'),
+                'TGF approves an order');
+
+reset role;
+
+-- Service role: Shopify sync functions ------------------------------------------------
+set role service_role;
+select from tests.ok(public.apply_shopify_order_to_team_order(jsonb_build_object(
+  'team_order_id', '77777777-0000-0000-0000-00000000000a', 'shopify_order_id', 'gid://shopify/Order/1',
+  'payment_status', 'paid', 'amount_paid', 38, 'updated_at', '2026-11-17T10:00:00Z')) = 'applied',
+  'paid webhook confirms the order');
+select from tests.ok(public.apply_shopify_order_to_team_order(jsonb_build_object(
+  'team_order_id', '77777777-0000-0000-0000-00000000000a', 'shopify_order_id', 'gid://shopify/Order/1',
+  'payment_status', 'unpaid', 'updated_at', '2026-11-17T09:00:00Z')) = 'stale_or_missing',
+  'older webhook does not overwrite payment status');
+select from tests.ok((select status = 'confirmed' and payment_status = 'paid' from public.team_orders
+                 where id = '77777777-0000-0000-0000-00000000000a'), 'order stays paid and confirmed');
+
+select from tests.ok(public.sync_shopify_product(jsonb_build_object(
+  'shopify_product_id', 555, 'title', 'York Keeper Jersey', 'product_type', 'Jersey', 'image_url', null,
+  'tags', jsonb_build_array('club:york-pa-fc'), 'updated_at', '2026-11-17T10:00:00Z',
+  'variants', jsonb_build_array(
+     jsonb_build_object('shopify_variant_id', 9001, 'title', 'YM', 'size', 'YM', 'price', 50),
+     jsonb_build_object('shopify_variant_id', 9002, 'title', 'YL', 'size', 'YL', 'price', 50)))) = 'synced',
+  'product webhook imports a club product');
+select from tests.ok(public.sync_shopify_product(jsonb_build_object(
+  'shopify_product_id', 555, 'title', 'Old title', 'tags', jsonb_build_array('club:york-pa-fc'),
+  'updated_at', '2026-11-17T08:00:00Z', 'variants', '[]'::jsonb)) = 'stale', 'older product payload is ignored');
+select from tests.ok(public.sync_shopify_product(jsonb_build_object(
+  'shopify_product_id', 555, 'title', 'York Keeper Jersey', 'tags', jsonb_build_array('club:york-pa-fc'),
+  'updated_at', '2026-11-17T11:00:00Z',
+  'variants', jsonb_build_array(jsonb_build_object('shopify_variant_id', 9001, 'size', 'YM', 'price', 50)))) = 'synced',
+  'product update removes a variant');
+select from tests.ok((select deleted_at is not null from public.product_variants where shopify_variant_id = 9002),
+                'removed variant is soft deleted, not erased');
+select from tests.ok(public.soft_delete_shopify_product(555, '2026-11-17T12:00:00Z') = 'deleted', 'products/delete soft deletes');
+select from tests.ok((select count(*) from public.products where shopify_product_id = 555) = 1, 'deleted product row is kept');
+select from tests.ok(public.sync_shopify_product(jsonb_build_object(
+  'shopify_product_id', 777, 'title', 'Generic Shorts', 'tags', jsonb_build_array('sale'),
+  'updated_at', '2026-11-17T10:00:00Z', 'variants', '[]'::jsonb)) = 'ignored', 'non-club products are not imported');
+
+reset role;
+\echo 'All RLS tests passed'

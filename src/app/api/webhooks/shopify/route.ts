@@ -1,24 +1,43 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { verifyShopifyWebhook } from "@/modules/shopify/webhooks";
+import { after, NextResponse, type NextRequest } from "next/server";
+import { processStoredWebhook, storeWebhook, verifyShopifyWebhook } from "@/modules/shopify/webhooks";
 
-/** Receives Shopify webhooks (orders/create, orders/paid, fulfillments/create, ...).
- *  Phase 8 adds the handlers; for now every verified event is stored once for later processing. */
+export const runtime = "nodejs";      // node:crypto for the HMAC check
+export const dynamic = "force-dynamic";
+
+/**
+ * Shopify webhooks: products/create|update|delete, orders/create|updated|paid, fulfillments/create.
+ * 1. Read the RAW body and verify the HMAC before parsing anything.
+ * 2. Insert the event first (unique on delivery id and on event id + topic). Duplicates stop here.
+ * 3. Answer 200 right away (Shopify times out after 5 s) and process after the response with after().
+ *    Anything that fails is retried by /api/cron/webhooks.
+ */
 export async function POST(request: NextRequest) {
   const raw = await request.text();
   if (!verifyShopifyWebhook(raw, request.headers.get("x-shopify-hmac-sha256"))) {
     return NextResponse.json({ error: "invalid signature" }, { status: 401 });
   }
 
-  const id = request.headers.get("x-shopify-webhook-id") ?? crypto.randomUUID();
-  const topic = request.headers.get("x-shopify-topic") ?? "unknown";
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: "invalid json" }, { status: 400 });
+  }
 
-  const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("webhook_events")
-    .upsert({ id, topic, payload: JSON.parse(raw) }, { onConflict: "id", ignoreDuplicates: true });
-  if (error) return NextResponse.json({ error: "store failed" }, { status: 500 });
+  const webhookId = request.headers.get("x-shopify-webhook-id");
+  const topic = request.headers.get("x-shopify-topic");
+  if (!webhookId || !topic) return NextResponse.json({ error: "missing headers" }, { status: 400 });
 
-  // Shopify retries anything that is not 2xx within a few seconds, so answer quickly.
+  const isNew = await storeWebhook({
+    webhookId,
+    eventId: request.headers.get("x-shopify-event-id"),
+    topic,
+    shopDomain: request.headers.get("x-shopify-shop-domain"),
+    triggeredAt: request.headers.get("x-shopify-triggered-at"),
+    payload,
+  });
+  if (!isNew) return NextResponse.json({ ok: true, duplicate: true });
+
+  after(() => processStoredWebhook(webhookId));
   return NextResponse.json({ ok: true });
 }

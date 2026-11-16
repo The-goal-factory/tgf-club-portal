@@ -1,0 +1,36 @@
+# Supabase CLI config for LOCAL development only (`npm run db:start`).
+# Staging and production are configured in the Supabase dashboard; migrations reach them
+# only through `supabase db push` (never by pasting SQL by hand).
+project_id = "tgf-club-portal"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+port = 54323
+
+# Local inbox for auth emails (invitations): http://localhost:54324
+[inbucket]
+enabled = true
+port = 54324
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/**"]
+# Access is by invitation only.
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+[auth.email.template.invite]
+subject = "You're invited to the TGF Club Portal"
+content_path = "./supabase/templates/invite.html"
