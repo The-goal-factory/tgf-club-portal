@@ -174,4 +174,27 @@ select from tests.ok(public.sync_shopify_product(jsonb_build_object(
   'updated_at', '2026-11-17T10:00:00Z', 'variants', '[]'::jsonb)) = 'ignored', 'non-club products are not imported');
 
 reset role;
+-- Invitations ------------------------------------------------------------------------
+insert into public.invitations (id, email, full_name, club_id, team_id, role) values
+  ('99999999-0000-0000-0000-000000000001', 'coach@york.test', 'York Coach',
+   '11111111-0000-0000-0000-000000000001', '33333333-0000-0000-0000-000000000002', 'coach'),
+  ('99999999-0000-0000-0000-000000000002', 'coach@lanc.test', 'Lancaster Coach',
+   '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000004', 'coach');
+
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.ok((select count(*) from public.invitations) = 0, 'coach cannot read invitations');
+select from tests.ok(public.accept_my_invitations() = 1, 'invited coach accepts own invitation');
+select from tests.ok(public.accept_my_invitations() = 0, 'accepting twice changes nothing');
+select from tests.denied($$insert into public.invitations (email, club_id, role)
+  values ('x@y.test', '11111111-0000-0000-0000-000000000001', 'club_admin')$$, 'coach cannot create invitations');
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.ok((select count(*) from public.invitations) = 1, 'club A admin sees only club A invitations');
+select from tests.ok((select accepted_at is not null from public.invitations
+                      where id = '99999999-0000-0000-0000-000000000001'), 'accepted invitation is marked');
+reset role;
+select from tests.ok((select accepted_at is null from public.invitations
+                      where id = '99999999-0000-0000-0000-000000000002'), 'other invitations stay pending');
+
 \echo 'All RLS tests passed'
