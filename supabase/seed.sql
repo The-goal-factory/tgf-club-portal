@@ -1,22 +1,21 @@
--- Sample data for local and staging only. Never run on production.
+-- Sample data for local and staging only. Club names are real TGF clubs; players and prices are
+-- invented (never load real players: they are minors).
+-- Never run on production.
 -- Users are created through Supabase Auth; see README "Primeros usuarios".
 
 insert into public.clubs (id, name, slug, short_name, color, shopify_tag, contact_email) values
-  ('11111111-0000-0000-0000-000000000001', 'York PA FC', 'york-pa-fc', 'YPA', '#B3202A', 'club:york-pa-fc', 'director@yorkpafc.org'),
-  ('11111111-0000-0000-0000-000000000002', 'Lancaster United SC', 'lancaster-united', 'LUS', '#1D6B4A', 'club:lancaster-united', 'info@lancasterunited.org'),
-  ('11111111-0000-0000-0000-000000000003', 'Harrisburg City Academy', 'harrisburg-city', 'HCA', '#2C3E8F', 'club:harrisburg-city', 'kits@hbgcityacademy.org');
+  ('11111111-0000-0000-0000-000000000001', 'Panna FC', 'panna-fc', 'PFC', '#B3202A', 'club:panna-fc', null),
+  ('11111111-0000-0000-0000-000000000002', 'Santa Cruz FC', 'santa-cruz-fc', 'SCF', '#1D6B4A', 'club:santa-cruz-fc', null);
 
 insert into public.seasons (id, club_id, name, starts_on, ends_on, is_current) values
   ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', '2027', '2027-01-01', '2027-12-31', true),
-  ('22222222-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000002', '2027', '2027-01-01', '2027-12-31', true),
-  ('22222222-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000003', '2027', '2027-01-01', '2027-12-31', true);
+  ('22222222-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000002', '2027', '2027-01-01', '2027-12-31', true);
 
 insert into public.teams (id, club_id, season_id, name, age_group, gender) values
   ('33333333-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', '22222222-0000-0000-0000-000000000001', 'U10 Girls', 'U10', 'girls'),
   ('33333333-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000001', '22222222-0000-0000-0000-000000000001', 'U12 Boys',  'U12', 'boys'),
   ('33333333-0000-0000-0000-000000000003', '11111111-0000-0000-0000-000000000001', '22222222-0000-0000-0000-000000000001', 'U14 Boys',  'U14', 'boys'),
-  ('33333333-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000002', '22222222-0000-0000-0000-000000000002', 'U13 Girls', 'U13', 'girls'),
-  ('33333333-0000-0000-0000-000000000005', '11111111-0000-0000-0000-000000000003', '22222222-0000-0000-0000-000000000003', 'U15 Boys',  'U15', 'boys');
+  ('33333333-0000-0000-0000-000000000004', '11111111-0000-0000-0000-000000000002', '22222222-0000-0000-0000-000000000002', 'U13 Girls', 'U13', 'girls');
 
 insert into public.players (team_id, first_name, last_name, jersey_number, jersey_size, shorts_size, socks_size)
 select '33333333-0000-0000-0000-000000000002', split_part(n, ' ', 1), split_part(n, ' ', 2), num, j, s, k
@@ -34,13 +33,13 @@ from (values
 
 -- Products (normally synced from Shopify; shopify ids left null in sample data)
 insert into public.products (id, title, product_type, tags) values
-  ('44444444-0000-0000-0000-000000000001', 'York PA FC Home Jersey', 'Jersey', '{club:york-pa-fc}'),
-  ('44444444-0000-0000-0000-000000000002', 'York PA FC Away Jersey', 'Jersey', '{club:york-pa-fc}'),
-  ('44444444-0000-0000-0000-000000000003', 'York PA FC Training Kit', 'Training', '{club:york-pa-fc}'),
-  ('44444444-0000-0000-0000-000000000004', 'York PA FC Shorts', 'Shorts', '{club:york-pa-fc}'),
-  ('44444444-0000-0000-0000-000000000005', 'York PA FC Soccer Socks', 'Socks', '{club:york-pa-fc}'),
-  ('44444444-0000-0000-0000-000000000006', 'York PA FC Tracksuit', 'Warm-up', '{club:york-pa-fc}'),
-  ('44444444-0000-0000-0000-000000000007', 'York PA FC Backpack', 'Accessory', '{club:york-pa-fc}');
+  ('44444444-0000-0000-0000-000000000001', 'Panna FC Home Jersey', 'Jersey', '{club:panna-fc}'),
+  ('44444444-0000-0000-0000-000000000002', 'Panna FC Away Jersey', 'Jersey', '{club:panna-fc}'),
+  ('44444444-0000-0000-0000-000000000003', 'Panna FC Training Kit', 'Training', '{club:panna-fc}'),
+  ('44444444-0000-0000-0000-000000000004', 'Panna FC Shorts', 'Shorts', '{club:panna-fc}'),
+  ('44444444-0000-0000-0000-000000000005', 'Panna FC Soccer Socks', 'Socks', '{club:panna-fc}'),
+  ('44444444-0000-0000-0000-000000000006', 'Panna FC Tracksuit', 'Warm-up', '{club:panna-fc}'),
+  ('44444444-0000-0000-0000-000000000007', 'Panna FC Backpack', 'Accessory', '{club:panna-fc}');
 
 insert into public.product_variants (product_id, size, base_price)
 select p.id, s.size, p_price.price
@@ -55,7 +54,7 @@ cross join (values ('YS'), ('YM'), ('YL'), ('AS'), ('AM'), ('AL'), ('AXL')) as s
 insert into public.product_variants (product_id, size, base_price)
 values ('44444444-0000-0000-0000-000000000007', 'One size', 40.00);
 
--- York PA FC private catalog with club prices
+-- Panna FC private catalog with club prices
 insert into public.club_catalog_items (club_id, product_id, club_price, uniform_type) values
   ('11111111-0000-0000-0000-000000000001', '44444444-0000-0000-0000-000000000001', 38.00, 'home'),
   ('11111111-0000-0000-0000-000000000001', '44444444-0000-0000-0000-000000000002', 38.00, 'away'),
