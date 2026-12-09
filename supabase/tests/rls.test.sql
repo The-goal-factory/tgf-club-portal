@@ -1,5 +1,5 @@
 -- Row level security tests by role. Run after the migrations and seed (see scripts/test-db.sh).
--- Roles: TGF admin, club A admin (York PA FC), coach of club A (York U12 Boys), coach of club B (Lancaster U13 Girls).
+-- Roles: TGF admin, club A admin (Panna FC), coach of club A (Panna U12 Boys), coach of club B (Santa Cruz U13 Girls).
 -- Every check raises an exception on failure, so psql exits non-zero and CI fails.
 \set ON_ERROR_STOP on
 \pset tuples_only on
@@ -152,16 +152,16 @@ select from tests.ok((select status = 'confirmed' and payment_status = 'paid' fr
 
 select from tests.ok(public.sync_shopify_product(jsonb_build_object(
   'shopify_product_id', 555, 'title', 'York Keeper Jersey', 'product_type', 'Jersey', 'image_url', null,
-  'tags', jsonb_build_array('club:york-pa-fc'), 'updated_at', '2026-11-17T10:00:00Z',
+  'tags', jsonb_build_array('club:panna-fc'), 'updated_at', '2026-11-17T10:00:00Z',
   'variants', jsonb_build_array(
      jsonb_build_object('shopify_variant_id', 9001, 'title', 'YM', 'size', 'YM', 'price', 50),
      jsonb_build_object('shopify_variant_id', 9002, 'title', 'YL', 'size', 'YL', 'price', 50)))) = 'synced',
   'product webhook imports a club product');
 select from tests.ok(public.sync_shopify_product(jsonb_build_object(
-  'shopify_product_id', 555, 'title', 'Old title', 'tags', jsonb_build_array('club:york-pa-fc'),
+  'shopify_product_id', 555, 'title', 'Old title', 'tags', jsonb_build_array('club:panna-fc'),
   'updated_at', '2026-11-17T08:00:00Z', 'variants', '[]'::jsonb)) = 'stale', 'older product payload is ignored');
 select from tests.ok(public.sync_shopify_product(jsonb_build_object(
-  'shopify_product_id', 555, 'title', 'York Keeper Jersey', 'tags', jsonb_build_array('club:york-pa-fc'),
+  'shopify_product_id', 555, 'title', 'York Keeper Jersey', 'tags', jsonb_build_array('club:panna-fc'),
   'updated_at', '2026-11-17T11:00:00Z',
   'variants', jsonb_build_array(jsonb_build_object('shopify_variant_id', 9001, 'size', 'YM', 'price', 50)))) = 'synced',
   'product update removes a variant');

@@ -70,7 +70,7 @@ SQL Editor:
 ```sql
 update public.profiles set is_tgf_admin = true where email = 'tu-correo@ejemplo.com';
 
--- Entrenador de York PA FC U12 Boys
+-- Entrenador de Panna FC U12 Boys
 insert into public.memberships (user_id, club_id, team_id, role)
 select id, '11111111-0000-0000-0000-000000000001', '33333333-0000-0000-0000-000000000002', 'coach'
 from public.profiles where email = 'coach@ejemplo.com';

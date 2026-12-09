@@ -38,7 +38,7 @@ el esquema a mano en el panel de Supabase.
 ### 2. Supabase
 - [ ] Local separado de staging con `supabase start` + `npm run db:reset` (aplica migraciones y seed)
 - [ ] Staging con las migraciones aplicadas por CLI
-- [ ] York PA FC del seed visible en local
+- [ ] Panna FC y Santa Cruz FC del seed visible en local
 - Listo cuando: las tablas y políticas RLS existen en ambos entornos y `npm run db:test` pasa.
 
 ### 3. Vercel
