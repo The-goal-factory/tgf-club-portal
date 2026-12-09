@@ -14,7 +14,8 @@ import type { SessionContext } from "./session";
  *
  * Flow: validate → authorize → save the invitation → create the auth user and send the email
  * (Supabase Auth, SMTP = Resend) → create the membership so the role exists on first sign-in.
- * The email link opens /auth/confirm, which sends the user to /auth/set-password.
+ * The email link (Supabase default template) lands on /auth/callback, which stores the session
+ * and sends the user to /auth/set-password. /auth/confirm covers custom templates (token_hash).
  */
 
 export const InviteSchema = z
@@ -81,7 +82,7 @@ export async function sendInvitation(inviter: SessionContext, raw: unknown): Pro
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     const { data, error } = await db.auth.admin.inviteUserByEmail(input.email, {
       data: { full_name: input.fullName },
-      redirectTo: `${siteUrl}/auth/confirm`,
+      redirectTo: `${siteUrl}/auth/callback`,
     });
     if (error || !data.user) {
       await db.from("invitations").delete().eq("id", invitation.id);
