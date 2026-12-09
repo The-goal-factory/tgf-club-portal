@@ -13,6 +13,8 @@ async function setPassword(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) redirect("/auth/set-password?error=1");
+  // Marks the user's pending invitations as accepted (shown as "Active" to club admins and TGF).
+  await supabase.rpc("accept_my_invitations");
   redirect("/");
 }
 
