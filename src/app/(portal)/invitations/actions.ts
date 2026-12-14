@@ -15,7 +15,8 @@ export async function inviteMember(formData: FormData) {
   const session = await requireRole("tgf_admin", "club_admin");
 
   const returnTo = String(formData.get("returnTo") ?? "");
-  const back = (RETURN_PATHS as readonly string[]).includes(returnTo) ? returnTo : "/";
+  const clubPage = /^\/admin\/clubs\/[0-9a-f-]{36}$/.test(returnTo);
+  const back = clubPage || (RETURN_PATHS as readonly string[]).includes(returnTo) ? returnTo : "/";
 
   const teamId = String(formData.get("teamId") ?? "");
   const result = await sendInvitation(session, {

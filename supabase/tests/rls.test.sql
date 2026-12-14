@@ -197,4 +197,31 @@ reset role;
 select from tests.ok((select accepted_at is null from public.invitations
                       where id = '99999999-0000-0000-0000-000000000002'), 'other invitations stay pending');
 
+-- Phase 3: only TGF creates clubs, seasons and teams and removes access -----------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.denied($$insert into public.clubs (name, slug) values ('Rogue FC', 'rogue-fc')$$,
+                         'club admin cannot create clubs');
+select from tests.denied($$insert into public.seasons (club_id, name)
+  values ('11111111-0000-0000-0000-000000000001', 'Rogue season')$$, 'club admin cannot create seasons');
+select from tests.denied($$insert into public.teams (club_id, name)
+  values ('11111111-0000-0000-0000-000000000001', 'Rogue team')$$, 'club admin cannot create teams');
+select from tests.no_rows($$update public.clubs set name = 'x' where id = '11111111-0000-0000-0000-000000000001'$$,
+                          'club admin cannot edit club details');
+select from tests.no_rows($$delete from public.memberships where club_id = '11111111-0000-0000-0000-000000000001'$$,
+                          'club admin cannot remove access');
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+insert into public.clubs (id, name, slug, short_name, color, shopify_tag)
+  values ('11111111-0000-0000-0000-0000000000f3', 'Phase Three FC', 'phase-three-fc', 'P3', '#123456', 'club:phase-three-fc');
+insert into public.seasons (id, club_id, name, is_current)
+  values ('22222222-0000-0000-0000-0000000000f3', '11111111-0000-0000-0000-0000000000f3', '2027', true);
+select from tests.denied($$insert into public.seasons (club_id, name, is_current)
+  values ('11111111-0000-0000-0000-0000000000f3', '2028', true)$$, 'only one current season per club');
+insert into public.teams (club_id, season_id, name, age_group, gender)
+  values ('11111111-0000-0000-0000-0000000000f3', '22222222-0000-0000-0000-0000000000f3', 'U9 Coed', 'U9', 'coed');
+select from tests.ok((select count(*) from public.teams where club_id = '11111111-0000-0000-0000-0000000000f3') = 1,
+                     'TGF creates club, season and team');
+reset role;
+
 \echo 'All RLS tests passed'

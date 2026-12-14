@@ -1,26 +1,36 @@
-import { InviteNotice } from "@/components/InviteNotice";
+import Link from "next/link";
+import { Notice } from "@/components/Notice";
 import { requireRole } from "@/modules/auth/session";
 import { listClubs, listTeams } from "@/modules/clubs/queries";
-import { inviteMember } from "../../invitations/actions";
+import { createClubAction } from "./actions";
+import { ClubFields } from "./ClubFields";
 
 export default async function AdminClubs({
   searchParams,
 }: {
-  searchParams: Promise<{ invite?: string; msg?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   await requireRole("tgf_admin");
-  const { invite, msg } = await searchParams;
+  const { ok, error } = await searchParams;
   const [clubs, teams] = await Promise.all([listClubs(), listTeams()]);
 
   return (
     <>
       <div>
-        <p className="eyebrow">Phase 3 adds creating clubs and teams</p>
+        <p className="eyebrow">{clubs.length} clubs</p>
         <h1>Clubs & Teams</h1>
       </div>
+
+      <Notice ok={ok} error={error} />
+
       <div className="grid">
         {clubs.map((c) => (
-          <div key={c.id} className="card" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <Link
+            key={c.id}
+            href={`/admin/clubs/${c.id}`}
+            className="card"
+            style={{ display: "flex", gap: 12, alignItems: "center", textDecoration: "none", color: "inherit" }}
+          >
             <div className="crest" style={{ background: c.color ?? "#333", width: 40, height: 40, fontSize: 14 }} aria-hidden>
               {c.short_name}
             </div>
@@ -30,55 +40,20 @@ export default async function AdminClubs({
                 {teams.filter((t) => t.club_id === c.id).length} teams · {c.shopify_tag}
               </div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
-      <InviteNotice invite={invite} msg={msg} />
+
       <section className="card">
-        <h2 style={{ marginTop: 0 }}>Invite a club admin or coach</h2>
-        <p className="muted" style={{ marginTop: 0 }}>A club admin manages the whole club. A coach needs a team from the same club.</p>
-        <form action={inviteMember} className="grid" style={{ alignItems: "end" }}>
-          <input type="hidden" name="returnTo" value="/admin/clubs" />
-          <label className="field">
-            Full name
-            <input className="input" name="fullName" required minLength={2} maxLength={120} />
-          </label>
-          <label className="field">
-            Email
-            <input className="input" name="email" type="email" required />
-          </label>
-          <label className="field">
-            Club
-            <select className="input" name="clubId" required defaultValue="">
-              <option value="" disabled>Choose a club</option>
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Role
-            <select className="input" name="role" required defaultValue="coach">
-              <option value="coach">Coach</option>
-              <option value="club_admin">Club admin</option>
-            </select>
-          </label>
-          <label className="field">
-            Team (coaches only)
-            <select className="input" name="teamId" defaultValue="">
-              <option value="">—</option>
-              {clubs.map((c) => (
-                <optgroup key={c.id} label={c.name}>
-                  {teams
-                    .filter((t) => t.club_id === c.id)
-                    .map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          <button className="btn primary" type="submit">Send invitation</button>
+        <h2 style={{ marginTop: 0 }}>Add a club</h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          After creating it you can add its season, teams and people from the club page.
+        </p>
+        <form action={createClubAction}>
+          <ClubFields />
+          <button className="btn primary" type="submit" style={{ marginTop: 14 }}>
+            Create club
+          </button>
         </form>
       </section>
     </>
