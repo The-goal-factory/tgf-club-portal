@@ -5,6 +5,8 @@ const OK_MESSAGES: Record<string, string> = {
   season_created: "Season added.",
   season_current: "Current season updated.",
   team_created: "Team added.",
+  product_added: "Product added to the club catalog with its sizes.",
+  product_saved: "Product saved.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 

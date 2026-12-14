@@ -224,4 +224,17 @@ select from tests.ok((select count(*) from public.teams where club_id = '1111111
                      'TGF creates club, season and team');
 reset role;
 
+-- Phase 4: only TGF manages the club catalog and prices ---------------------------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.denied($$insert into public.products (title) values ('Rogue jersey')$$, 'club admin cannot create products');
+select from tests.no_rows($$update public.club_catalog_items set club_price = 1 where club_id = '11111111-0000-0000-0000-000000000001'$$,
+                          'club admin cannot change club prices');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.no_rows($$delete from public.club_catalog_variants$$, 'coach cannot remove approved sizes');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+select from tests.ok((select count(*) from public.club_catalog_items where club_id = '11111111-0000-0000-0000-000000000001') > 0,
+                     'TGF sees the club catalog');
+reset role;
+
 \echo 'All RLS tests passed'
