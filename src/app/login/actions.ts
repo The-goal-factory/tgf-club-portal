@@ -30,6 +30,17 @@ export async function signIn(formData: FormData) {
   redirect(next);
 }
 
+/** Sends a password reset link. Always shows the same message so nobody can tell which emails have accounts. */
+export async function requestPasswordReset(formData: FormData) {
+  const email = z.string().trim().email().safeParse(formData.get("email"));
+  if (!email.success) redirect("/login/forgot?error=invalid");
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${siteUrl}/auth/callback` });
+  redirect("/login/forgot?sent=1");
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

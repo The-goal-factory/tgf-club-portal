@@ -4,7 +4,7 @@ const ERRORS: Record<string, string> = {
   invalid: "Enter a valid email and a password of at least 8 characters.",
   credentials: "Email or password is incorrect.",
   "no-access": "Your account does not have access to the portal yet. Contact The Goal Factory.",
-  link: "That link is invalid or has expired. Ask for a new invitation.",
+  link: "That link is invalid or has expired. Ask for a new invitation or reset your password.",
 };
 
 export default async function LoginPage({
@@ -48,6 +48,7 @@ export default async function LoginPage({
           </label>
           <button className="btn primary" type="submit">Sign in</button>
         </form>
+        <a href="/login/forgot" style={{ fontSize: 14 }}>Forgot your password?</a>
         <p className="muted" style={{ fontSize: 13 }}>
           Accounts are created by invitation. If you are a coach and don’t have one, ask your club or The Goal Factory.
         </p>
