@@ -82,7 +82,7 @@ export async function sendInvitation(inviter: SessionContext, raw: unknown): Pro
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
     const { data, error } = await db.auth.admin.inviteUserByEmail(input.email, {
       data: { full_name: input.fullName },
-      redirectTo: `${siteUrl}/auth/callback`,
+      redirectTo: `${siteUrl}/auth/callback?next=set-password`,
     });
     if (error || !data.user) {
       await db.from("invitations").delete().eq("id", invitation.id);
