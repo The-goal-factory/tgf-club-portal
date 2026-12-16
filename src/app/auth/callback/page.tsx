@@ -32,8 +32,13 @@ export default function AuthCallback() {
       const type = hash.get("type") ?? query.get("type");
 
       if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) throw error;
+        // The browser client already exchanges ?code= on its own when it starts (detectSessionInUrl).
+        // getSession() waits for that; only exchange by hand if it did not happen.
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        }
       } else if (accessToken && refreshToken) {
         const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
         if (error) throw error;
@@ -43,7 +48,9 @@ export default function AuthCallback() {
 
       // Remove the tokens from the address bar before moving on.
       window.history.replaceState(null, "", window.location.pathname);
-      router.replace(type === "invite" || type === "recovery" ? "/auth/set-password" : "/");
+      // PKCE links carry no type, so invite and reset links also pass ?next=set-password.
+      const setPassword = type === "invite" || type === "recovery" || query.get("next") === "set-password";
+      router.replace(setPassword ? "/auth/set-password" : "/");
     }
 
     run().catch(() => {
