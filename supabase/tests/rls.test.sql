@@ -237,4 +237,29 @@ select from tests.ok((select count(*) from public.club_catalog_items where club_
                      'TGF sees the club catalog');
 reset role;
 
+-- Phase 5: roster --------------------------------------------------------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+insert into public.players (id, team_id, first_name, last_name, jersey_number, jersey_size)
+values ('99999999-0000-0000-0000-0000000000a1', '33333333-0000-0000-0000-000000000002', 'Roster', 'Test', 77, 'YM');
+select from tests.ok((select jersey_size = 'YM' from public.players where id = '99999999-0000-0000-0000-0000000000a1'),
+                     'coach A adds a player to own team');
+update public.players set jersey_size = 'YL' where id = '99999999-0000-0000-0000-0000000000a1';
+select from tests.ok((select jersey_size = 'YL' from public.players where id = '99999999-0000-0000-0000-0000000000a1'),
+                     'coach A edits own player');
+update public.players set active = false where id = '99999999-0000-0000-0000-0000000000a1';
+select from tests.ok((select not active from public.players where id = '99999999-0000-0000-0000-0000000000a1'),
+                     'coach A removes (deactivates) own player');
+select from tests.denied($$insert into public.players (team_id, first_name, last_name)
+  values ('33333333-0000-0000-0000-000000000004', 'hack', 'x')$$, 'coach A cannot add players to club B team');
+select from tests.denied($$update public.players set team_id = '33333333-0000-0000-0000-000000000004'
+  where id = '99999999-0000-0000-0000-0000000000a1'$$, 'coach A cannot move a player to club B');
+select from tests.no_rows($$update public.players set first_name = 'x' where id = '99999999-0000-0000-0000-000000000004'$$,
+                     'coach A cannot edit club B players');
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000004', false);
+select from tests.ok((select count(*) from public.players where id = '99999999-0000-0000-0000-0000000000a1') = 0,
+                     'coach B cannot see club A roster');
+reset role;
+
 \echo 'All RLS tests passed'

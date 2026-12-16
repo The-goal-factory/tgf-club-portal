@@ -7,14 +7,25 @@ const OK_MESSAGES: Record<string, string> = {
   team_created: "Team added.",
   product_added: "Product added to the club catalog with its sizes.",
   product_saved: "Product saved.",
+  player_added: "Player added to the roster.",
+  player_saved: "Player saved.",
+  player_removed: "Player removed from the roster. Past orders keep their name and number.",
+  players_imported: "Players imported.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 
-export function Notice({ ok, error }: { ok?: string; error?: string }) {
+export function Notice({ ok, error, count }: { ok?: string; error?: string; count?: string }) {
   if (error) {
     return (
       <p className="alert" role="alert">
         {error}
+      </p>
+    );
+  }
+  if (ok === "players_imported" && count) {
+    return (
+      <p className="card" role="status">
+        {count} {count === "1" ? "player" : "players"} imported.
       </p>
     );
   }
