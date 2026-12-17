@@ -24,6 +24,7 @@ function clubFields(f: FormData) {
     shopifyTag: str(f, "shopifyTag"),
     contactEmail: str(f, "contactEmail"),
     status: str(f, "status") || "active",
+    personalizationFee: str(f, "personalizationFee") || "0",
   };
 }
 

@@ -64,6 +64,12 @@ insert into public.club_catalog_items (club_id, product_id, club_price, uniform_
   ('11111111-0000-0000-0000-000000000001', '44444444-0000-0000-0000-000000000006', 72.00, null),
   ('11111111-0000-0000-0000-000000000001', '44444444-0000-0000-0000-000000000007', 32.00, null);
 
+-- Jerseys are the player version (name and number); shorts, socks and the rest carry no personalization.
+update public.club_catalog_items set version = 'player'
+ where product_id in ('44444444-0000-0000-0000-000000000001', '44444444-0000-0000-0000-000000000002');
+update public.club_catalog_items set personalizable = false
+ where product_id not in ('44444444-0000-0000-0000-000000000001', '44444444-0000-0000-0000-000000000002');
+
 -- Approve every size of each catalog item (TGF can switch sizes off later)
 insert into public.club_catalog_variants (catalog_item_id, variant_id)
 select i.id, v.id

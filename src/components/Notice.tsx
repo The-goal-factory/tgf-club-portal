@@ -11,6 +11,12 @@ const OK_MESSAGES: Record<string, string> = {
   player_saved: "Player saved.",
   player_removed: "Player removed from the roster. Past orders keep their name and number.",
   players_imported: "Players imported.",
+  order_created: "Draft created with your roster and saved sizes. Check every row, then send it to TGF.",
+  order_saved: "Draft saved.",
+  order_submitted: "Order sent to The Goal Factory. You'll see its status here.",
+  item_added: "Product added for every player.",
+  item_removed: "Product removed from the order.",
+  order_deleted: "Draft deleted.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 

@@ -48,7 +48,7 @@ export default async function CoachDashboard() {
 
       <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <p className="eyebrow">Recent orders</p>
-        <OrdersTable orders={orders.slice(0, 5)} />
+        <OrdersTable orders={orders.slice(0, 5)} linkBase="/coach/orders" />
       </section>
     </>
   );

@@ -11,6 +11,7 @@ export type Club = {
   shopify_tag: string | null;
   contact_email: string | null;
   status?: string;
+  personalization_fee?: number;
 };
 
 export type Team = {
@@ -36,7 +37,7 @@ export async function getClub(id: string): Promise<Club | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("clubs")
-    .select("id, name, slug, short_name, color, logo_url, shopify_tag, contact_email, status")
+    .select("id, name, slug, short_name, color, logo_url, shopify_tag, contact_email, status, personalization_fee")
     .eq("id", id)
     .maybeSingle();
   return data;

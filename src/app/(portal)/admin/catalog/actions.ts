@@ -28,6 +28,7 @@ export async function addCatalogItemAction(formData: FormData) {
     basePrice: str(formData, "basePrice") || "0",
     clubPrice: str(formData, "clubPrice"),
     personalizable: formData.get("personalizable") === "on",
+    version: nullable(str(formData, "version")),
   });
   back(clubId, result, "product_added");
 }
@@ -41,6 +42,7 @@ export async function updateCatalogItemAction(formData: FormData) {
     active: formData.get("active") === "on",
     personalizable: formData.get("personalizable") === "on",
     uniformType: nullable(str(formData, "uniformType")),
+    version: nullable(str(formData, "version")),
     variantIds: formData.getAll("variantIds").map(String),
   });
   back(clubId, result, "product_saved");
