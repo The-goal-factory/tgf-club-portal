@@ -19,6 +19,10 @@ export const SIZE_ORDER = ["YXS", "YS", "YM", "YL", "YXL", "AXS", "AS", "AM", "A
 export const UNIFORM_TYPES = ["home", "away", "training", "other"] as const;
 export type UniformType = (typeof UNIFORM_TYPES)[number];
 
+/** Jersey version for the factory. The fan version never takes a name or number. */
+export const VERSIONS = ["player", "fan"] as const;
+export type Version = (typeof VERSIONS)[number];
+
 const money = z.coerce.number().min(0, "Prices can't be negative").max(10000);
 
 export const NewItemSchema = z.object({
@@ -31,6 +35,7 @@ export const NewItemSchema = z.object({
   basePrice: money,
   clubPrice: money,
   personalizable: z.boolean(),
+  version: z.enum(VERSIONS).nullable(),
 });
 
 function firstIssue(e: z.ZodError) {
@@ -78,7 +83,8 @@ export async function addCatalogItem(raw: unknown): Promise<Result> {
       product_id: product.id,
       club_price: v.clubPrice,
       uniform_type: v.uniformType,
-      personalizable: v.personalizable,
+      version: v.version,
+      personalizable: v.version === "fan" ? false : v.personalizable,
     })
     .select("id")
     .single();
@@ -98,6 +104,7 @@ export const UpdateItemSchema = z.object({
   active: z.boolean(),
   personalizable: z.boolean(),
   uniformType: z.enum(UNIFORM_TYPES).nullable(),
+  version: z.enum(VERSIONS).nullable(),
   variantIds: z.array(z.string().uuid()).min(1, "Keep at least one size approved"),
 });
 
@@ -121,7 +128,13 @@ export async function updateCatalogItem(raw: unknown): Promise<Result> {
 
   const { error: uErr } = await supabase
     .from("club_catalog_items")
-    .update({ club_price: v.clubPrice, active: v.active, personalizable: v.personalizable, uniform_type: v.uniformType })
+    .update({
+      club_price: v.clubPrice,
+      active: v.active,
+      personalizable: v.version === "fan" ? false : v.personalizable,
+      uniform_type: v.uniformType,
+      version: v.version,
+    })
     .eq("id", v.itemId);
   if (uErr) return { ok: false, error: "Could not save the product" };
 
@@ -143,6 +156,7 @@ export type CatalogRow = {
   club_price: number;
   uniform_type: UniformType | null;
   personalizable: boolean;
+  version: Version | null;
   active: boolean;
   product: {
     id: string;
@@ -159,7 +173,7 @@ export async function listClubCatalog(clubId: string): Promise<CatalogRow[]> {
   const { data, error } = await supabase
     .from("club_catalog_items")
     .select(
-      "id, team_id, club_price, uniform_type, personalizable, active, " +
+      "id, team_id, club_price, uniform_type, personalizable, version, active, " +
         "product:products(id, title, product_type, shopify_product_id, variants:product_variants(id, size, base_price, deleted_at)), " +
         "approved:club_catalog_variants(variant_id)",
     )

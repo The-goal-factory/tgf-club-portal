@@ -50,6 +50,7 @@ export const ClubSchema = z
       .optional()
       .refine((v) => !v || z.string().email().safeParse(v).success, "Contact email is not valid"),
     status: z.enum(["active", "inactive"]).default("active"),
+    personalizationFee: z.coerce.number().min(0, "The fee can't be negative").max(100).default(0),
   })
   .transform((v) => {
     const slug = v.slug ? slugify(v.slug) : slugify(v.name);
@@ -70,6 +71,7 @@ function clubRow(v: z.infer<typeof ClubSchema>) {
     shopify_tag: v.shopifyTag,
     contact_email: v.contactEmail ?? null,
     status: v.status,
+    personalization_fee: v.personalizationFee,
   };
 }
 

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { requireRole } from "@/modules/auth/session";
-import { listClubCatalog, SIZE_ORDER, UNIFORM_TYPES } from "@/modules/catalog/admin";
+import { listClubCatalog, SIZE_ORDER, UNIFORM_TYPES, VERSIONS } from "@/modules/catalog/admin";
 import { listClubs, listTeams } from "@/modules/clubs/queries";
 import { addCatalogItemAction, updateCatalogItemAction } from "./actions";
 
 const UNIFORM_LABEL: Record<string, string> = { home: "Home", away: "Away", training: "Training", other: "Other" };
+const VERSION_LABEL: Record<string, string> = { player: "Player version", fan: "Fan version" };
 const DEFAULT_SIZES = ["YS", "YM", "YL", "AS", "AM", "AL", "AXL"];
 const money = (n: number | null | undefined) => (n == null ? "—" : `$${Number(n).toFixed(2)}`);
 
@@ -77,6 +78,8 @@ export default async function AdminCatalog({
                         <b>{i.product?.title}</b>
                         <div className="muted" style={{ fontSize: 12 }}>
                           {i.product?.product_type ?? ""}
+                          {i.version ? ` · ${VERSION_LABEL[i.version]}` : ""}
+                          {i.personalizable ? " · Name & number" : ""}
                           {i.product?.shopify_product_id ? " · Shopify" : " · Not linked to Shopify yet"}
                         </div>
                       </td>
@@ -105,6 +108,15 @@ export default async function AdminCatalog({
                                 ))}
                               </select>
                             </label>
+                            <label className="field">
+                              Version
+                              <select className="input" name="version" defaultValue={i.version ?? ""}>
+                                <option value="">—</option>
+                                {VERSIONS.map((v) => (
+                                  <option key={v} value={v}>{VERSION_LABEL[v]}</option>
+                                ))}
+                              </select>
+                            </label>
                             <fieldset className="field" style={{ border: 0, padding: 0 }}>
                               Approved sizes
                               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -117,7 +129,7 @@ export default async function AdminCatalog({
                               </div>
                             </fieldset>
                             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                              <input type="checkbox" name="personalizable" defaultChecked={i.personalizable} /> Takes name and number
+                              <input type="checkbox" name="personalizable" defaultChecked={i.personalizable} /> Takes name and number (never on fan version)
                             </label>
                             <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
                               <input type="checkbox" name="active" defaultChecked={i.active} /> Visible to the club
@@ -161,6 +173,15 @@ export default async function AdminCatalog({
               </select>
             </label>
             <label className="field">
+              Version
+              <select className="input" name="version" defaultValue="">
+                <option value="">—</option>
+                {VERSIONS.map((v) => (
+                  <option key={v} value={v}>{VERSION_LABEL[v]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
               For
               <select className="input" name="teamId" defaultValue="">
                 <option value="">Whole club</option>
@@ -190,7 +211,7 @@ export default async function AdminCatalog({
             </div>
           </fieldset>
           <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <input type="checkbox" name="personalizable" defaultChecked /> Takes player name and number
+            <input type="checkbox" name="personalizable" defaultChecked /> Takes player name and number (jerseys only; never on fan version or shorts)
           </label>
           <div>
             <button className="btn primary" type="submit">Add product</button>

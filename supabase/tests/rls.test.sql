@@ -262,4 +262,52 @@ select from tests.ok((select count(*) from public.players where id = '99999999-0
                      'coach B cannot see club A roster');
 reset role;
 
+-- Phase 6: order form (prices and totals set by the database) -------------------
+create temporary table fx6 as
+select
+  (select id from public.club_catalog_items where product_id = '44444444-0000-0000-0000-000000000001') as home_item,
+  (select v.id from public.product_variants v where v.product_id = '44444444-0000-0000-0000-000000000001' and v.size = 'YM') as home_ym,
+  (select id from public.club_catalog_items where product_id = '44444444-0000-0000-0000-000000000004') as shorts_item,
+  (select v.id from public.product_variants v where v.product_id = '44444444-0000-0000-0000-000000000004' and v.size = 'YM') as shorts_ym;
+grant select on fx6 to authenticated;
+update public.clubs set personalization_fee = 5 where id = '11111111-0000-0000-0000-000000000001';
+
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+insert into public.team_orders (id, title, club_id, team_id, created_by, total)
+values ('77777777-0000-0000-0000-0000000000c6', 'Phase 6 kits', '11111111-0000-0000-0000-000000000001',
+        '33333333-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000003', 999);
+select from tests.ok((select total = 0 from public.team_orders where id = '77777777-0000-0000-0000-0000000000c6'),
+                     'a new order always starts at total 0');
+
+insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, jersey_number, name_on_back, quantity, unit_price)
+select '77777777-0000-0000-0000-0000000000c6', 'Test Player', home_item, home_ym, 7, ' carter ', 1, 0.01 from fx6;
+select from tests.ok((select unit_price = 38 and personalization_fee = 5 and name_on_back = 'CARTER'
+                        from public.team_order_lines where team_order_id = '77777777-0000-0000-0000-0000000000c6'),
+                     'the database sets the club price and personalization fee, ignoring the client price');
+
+insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, jersey_number, name_on_back, quantity, unit_price)
+select '77777777-0000-0000-0000-0000000000c6', 'Test Player', shorts_item, shorts_ym, 7, 'CARTER', 1, 0 from fx6;
+select from tests.ok((select jersey_number is null and name_on_back is null and personalization_fee = 0 and unit_price = 20
+                        from public.team_order_lines l, fx6
+                       where l.team_order_id = '77777777-0000-0000-0000-0000000000c6' and l.catalog_item_id = fx6.shorts_item),
+                     'shorts (not personalizable) never carry a name, number or fee');
+select from tests.ok((select total = 63 from public.team_orders where id = '77777777-0000-0000-0000-0000000000c6'),
+                     'order total is recalculated from the lines (38 + 5 + 20)');
+
+select from tests.denied($$update public.team_orders set total = 1 where id = '77777777-0000-0000-0000-0000000000c6'$$,
+                         'coach A cannot set the order total by hand');
+select from tests.denied($$insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
+  select '77777777-0000-0000-0000-0000000000c6', 'x', home_item, shorts_ym, 1, 0 from fx6$$,
+  'coach A cannot use a size that is not approved for the product');
+
+delete from public.team_order_lines l using fx6
+ where l.team_order_id = '77777777-0000-0000-0000-0000000000c6' and l.catalog_item_id = fx6.shorts_item;
+select from tests.ok((select total = 43 from public.team_orders where id = '77777777-0000-0000-0000-0000000000c6'),
+                     'removing a line updates the total');
+reset role;
+
+select from tests.denied($$update public.club_catalog_items set version = 'fan', personalizable = true
+  where product_id = '44444444-0000-0000-0000-000000000002'$$, 'a fan version cannot be personalized');
+
 \echo 'All RLS tests passed'

@@ -29,6 +29,18 @@ export function ClubFields({ club }: { club?: Club & { status?: string } }) {
           Contact email (optional)
           <input className="input" name="contactEmail" type="email" defaultValue={club?.contact_email ?? ""} />
         </label>
+        <label className="field">
+          Personalization fee (USD per name, 0 = free)
+          <input
+            className="input"
+            name="personalizationFee"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            defaultValue={club?.personalization_fee ?? 0}
+          />
+        </label>
         {club && (
           <label className="field">
             Status
