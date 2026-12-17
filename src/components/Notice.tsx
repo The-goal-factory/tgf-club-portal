@@ -17,6 +17,14 @@ const OK_MESSAGES: Record<string, string> = {
   item_added: "Product added for every player.",
   item_removed: "Product removed from the order.",
   order_deleted: "Draft deleted.",
+  status_confirmed: "Order approved. Export it for the factory when you're ready.",
+  status_payment_pending: "Order approved. Waiting for payment.",
+  status_changes_requested: "Sent back to the coach with your comment.",
+  status_rejected: "Order rejected. The coach sees your reason.",
+  status_in_production: "Marked as in production.",
+  status_quality_control: "Marked as in quality control.",
+  status_shipped: "Marked as shipped.",
+  status_delivered: "Marked as delivered.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 

@@ -156,17 +156,18 @@ async function listTeamPlayers(teamId: string): Promise<FormPlayer[]> {
   }));
 }
 
-export async function getOrderForm(orderId: string, teamId: string): Promise<OrderForm | null> {
+/** Loads an order with its grid. teamId limits it to a coach's team; null = any order the user can see (TGF). */
+export async function getOrderForm(orderId: string, teamId: string | null): Promise<OrderForm | null> {
   if (!z.string().uuid().safeParse(orderId).success) return null;
   const supabase = await createClient();
-  const { data: o } = await supabase
+  let q = supabase
     .from("team_orders")
     .select(
       "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, submitted_at, team_id, club_id",
     )
-    .eq("id", orderId)
-    .eq("team_id", teamId)
-    .maybeSingle();
+    .eq("id", orderId);
+  if (teamId) q = q.eq("team_id", teamId);
+  const { data: o } = await q.maybeSingle();
   if (!o) return null;
 
   const [items, allPlayers, linesRes, clubRes, histRes] = await Promise.all([
