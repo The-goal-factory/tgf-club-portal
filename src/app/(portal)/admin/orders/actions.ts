@@ -1,11 +1,33 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/modules/auth/session";
 import { canTgfMove, type OrderStatus } from "@/modules/orders/status";
+import { moveOrder } from "@/modules/orders/review";
 import { createDraftOrderForTeamOrder, type DraftOrderResult } from "@/modules/shopify/draftOrders";
+
+/**
+ * TGF moves an order to its next status from the review page: approve (confirmed), ask for
+ * changes, reject, and the production steps. Approving here does not invoice through Shopify;
+ * until the Shopify app is installed TGF invoices as it does today.
+ */
+export async function moveOrderAction(formData: FormData) {
+  const session = await requireRole("tgf_admin");
+  const orderId = String(formData.get("orderId") ?? "");
+  const to = String(formData.get("to") ?? "");
+  const result = await moveOrder(session.userId, {
+    orderId,
+    to,
+    comment: String(formData.get("comment") ?? ""),
+    tracking: String(formData.get("tracking") ?? ""),
+  });
+  const base = `/admin/orders/${encodeURIComponent(orderId)}`;
+  if (!result.ok) redirect(`${base}?error=${encodeURIComponent(result.error)}`);
+  redirect(`${base}?ok=status_${to}`);
+}
 
 const ApproveSchema = z.object({ orderId: z.string().uuid() });
 

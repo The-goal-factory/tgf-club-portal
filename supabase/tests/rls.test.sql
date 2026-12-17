@@ -310,4 +310,34 @@ reset role;
 select from tests.denied($$update public.club_catalog_items set version = 'fan', personalizable = true
   where product_id = '44444444-0000-0000-0000-000000000002'$$, 'a fan version cannot be personalized');
 
+-- Phase 7: TGF review ------------------------------------------------------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+update public.team_orders set status = 'changes_requested', tgf_comment = 'Please check #7'
+ where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select count(*) from public.order_status_history
+                       where team_order_id = '77777777-0000-0000-0000-00000000000a'
+                         and to_status = 'changes_requested' and comment = 'Please check #7') = 1,
+                     'TGF request for changes is logged with its comment');
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+update public.team_order_lines set quantity = 2 where team_order_id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select bool_and(quantity = 2) from public.team_order_lines
+                       where team_order_id = '77777777-0000-0000-0000-00000000000a'),
+                     'coach A can fix lines when TGF asks for changes');
+select from tests.denied($$update public.team_orders set tgf_comment = 'x' where id = '77777777-0000-0000-0000-00000000000a'$$,
+                         'coach A cannot edit the TGF comment');
+update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a';
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+update public.team_orders set status = 'confirmed', approved_at = now(), approved_by = auth.uid()
+ where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select status = 'confirmed' from public.team_orders where id = '77777777-0000-0000-0000-00000000000a'),
+                     'TGF approves a resubmitted order');
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.no_rows($$update public.team_order_lines set quantity = 3 where team_order_id = '77777777-0000-0000-0000-00000000000a'$$,
+                          'coach A cannot edit an approved order');
+reset role;
+
 \echo 'All RLS tests passed'
