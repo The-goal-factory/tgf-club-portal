@@ -112,3 +112,68 @@ export type InvitationRow = {
   accepted_at: string | null;
   created_at: string;
 };
+
+// ---- TGF admins ------------------------------------------------------------------------
+// Portal admins (The Goal Factory staff) are not tied to a club, so they don't use the
+// invitations table. Only an existing TGF admin can add or remove one; the flag can only be
+// changed with the service role (profiles.is_tgf_admin is not writable by users).
+
+export const TgfAdminSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email"),
+  fullName: z.string().trim().min(2, "Enter their name").max(120),
+});
+
+export type TgfAdmin = { id: string; email: string; fullName: string; lastSignIn: string | null; isYou: boolean };
+
+export async function listTgfAdmins(viewer: SessionContext): Promise<TgfAdmin[]> {
+  if (viewer.role !== "tgf_admin") return [];
+  const db = createAdminClient();
+  const { data } = await db.from("profiles").select("id, email, full_name").eq("is_tgf_admin", true).order("email");
+  const rows = data ?? [];
+  const users = await Promise.all(rows.map((p) => db.auth.admin.getUserById(p.id)));
+  return rows.map((p, i) => ({
+    id: p.id,
+    email: p.email,
+    fullName: p.full_name ?? "",
+    lastSignIn: users[i].data.user?.last_sign_in_at ?? null,
+    isYou: p.id === viewer.userId,
+  }));
+}
+
+export async function inviteTgfAdmin(inviter: SessionContext, raw: unknown): Promise<InviteResult> {
+  if (inviter.role !== "tgf_admin") return { ok: false, error: "Only TGF admins can add TGF admins" };
+  const parsed = TgfAdminSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid invitation" };
+  const input = parsed.data;
+  const db = createAdminClient();
+
+  const { data: existing } = await db.from("profiles").select("id, is_tgf_admin").ilike("email", input.email).maybeSingle();
+  let userId = existing?.id as string | undefined;
+  let status: "sent" | "access_added" = "access_added";
+  if (existing?.is_tgf_admin) return { ok: false, error: "That person is already a TGF admin" };
+
+  if (!userId) {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+    const { data, error } = await db.auth.admin.inviteUserByEmail(input.email, {
+      data: { full_name: input.fullName },
+      redirectTo: `${siteUrl}/auth/callback?next=set-password`,
+    });
+    if (error || !data.user) return { ok: false, error: "The invitation email could not be sent" };
+    userId = data.user.id;
+    status = "sent";
+  }
+
+  const { error } = await db.from("profiles").update({ is_tgf_admin: true }).eq("id", userId);
+  if (error) return { ok: false, error: "The invitation was sent but admin access could not be saved" };
+  return { ok: true, status };
+}
+
+export async function removeTgfAdmin(inviter: SessionContext, userId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (inviter.role !== "tgf_admin") return { ok: false, error: "Only TGF admins can remove TGF admins" };
+  if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: "Invalid user" };
+  if (userId === inviter.userId) return { ok: false, error: "You can't remove your own admin access" };
+  const db = createAdminClient();
+  const { data, error } = await db.from("profiles").update({ is_tgf_admin: false }).eq("id", userId).eq("is_tgf_admin", true).select("id");
+  if (error || !data?.length) return { ok: false, error: "Could not remove that admin" };
+  return { ok: true };
+}
