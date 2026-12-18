@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { removeClubLogo, uploadClubLogo } from "@/modules/clubs/logo";
 import { requireRole } from "@/modules/auth/session";
 import {
   createClub,
@@ -44,6 +45,19 @@ export async function updateClubAction(formData: FormData) {
   await requireRole("tgf_admin");
   const clubId = str(formData, "clubId");
   back(`/admin/clubs/${clubId}`, await updateClub(clubId, clubFields(formData)), "club_saved");
+}
+
+export async function uploadLogoAction(formData: FormData) {
+  await requireRole("tgf_admin");
+  const clubId = str(formData, "clubId");
+  const file = formData.get("logo");
+  back(`/admin/clubs/${clubId}`, await uploadClubLogo(clubId, file instanceof File ? file : null), "logo_saved");
+}
+
+export async function removeLogoAction(formData: FormData) {
+  await requireRole("tgf_admin");
+  const clubId = str(formData, "clubId");
+  back(`/admin/clubs/${clubId}`, await removeClubLogo(clubId), "logo_removed");
 }
 
 export async function createSeasonAction(formData: FormData) {

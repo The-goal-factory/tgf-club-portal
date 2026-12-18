@@ -1,3 +1,4 @@
+import { ClubCrest } from "@/components/ClubCrest";
 import Link from "next/link";
 import { OrdersTable } from "@/components/OrdersTable";
 import { requireRole } from "@/modules/auth/session";
@@ -20,9 +21,7 @@ export default async function CoachDashboard() {
   return (
     <>
       <section className="card hero">
-        <div className="crest" style={{ background: club?.color ?? "#333" }} aria-hidden>
-          {club?.short_name ?? "TGF"}
-        </div>
+        <ClubCrest club={club} />
         <div>
           <p className="eyebrow">Welcome back, coach</p>
           <h1>{club?.name}</h1>

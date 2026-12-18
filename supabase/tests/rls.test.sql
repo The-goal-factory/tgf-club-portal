@@ -340,4 +340,14 @@ select from tests.no_rows($$update public.team_order_lines set quantity = 3 wher
                           'coach A cannot edit an approved order');
 reset role;
 
+-- Club logos (Storage) -----------------------------------------------------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.denied($$insert into storage.objects (bucket_id, name) values ('club-logos', 'x/logo.png')$$,
+                         'club admin cannot upload club logos');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+insert into storage.objects (bucket_id, name) values ('club-logos', '11111111-0000-0000-0000-000000000001/logo.png');
+select from tests.ok((select count(*) from storage.objects where bucket_id = 'club-logos') = 1, 'TGF uploads a club logo');
+reset role;
+
 \echo 'All RLS tests passed'

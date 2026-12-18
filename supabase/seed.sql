@@ -47,12 +47,14 @@ from public.products p
 join (values
   ('44444444-0000-0000-0000-000000000001'::uuid, 45.00), ('44444444-0000-0000-0000-000000000002'::uuid, 45.00),
   ('44444444-0000-0000-0000-000000000003'::uuid, 58.00), ('44444444-0000-0000-0000-000000000004'::uuid, 25.00),
-  ('44444444-0000-0000-0000-000000000005'::uuid, 14.00), ('44444444-0000-0000-0000-000000000006'::uuid, 85.00)
+  ('44444444-0000-0000-0000-000000000006'::uuid, 85.00)
 ) as p_price(pid, price) on p_price.pid = p.id
 cross join (values ('YS'), ('YM'), ('YL'), ('AS'), ('AM'), ('AL'), ('AXL')) as s(size);
 
+-- Socks and the backpack come in one size.
 insert into public.product_variants (product_id, size, base_price)
-values ('44444444-0000-0000-0000-000000000007', 'One size', 40.00);
+values ('44444444-0000-0000-0000-000000000005', 'One size', 14.00),
+       ('44444444-0000-0000-0000-000000000007', 'One size', 40.00);
 
 -- Panna FC private catalog with club prices
 insert into public.club_catalog_items (club_id, product_id, club_price, uniform_type) values

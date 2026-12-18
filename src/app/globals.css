@@ -114,3 +114,5 @@ td.r, th.r { text-align: right; }
   .login { grid-template-columns: minmax(0, 1fr); }
   .login .art { padding: 32px 20px; }
 }
+.crest-logo { background: #fff; padding: 6px; overflow: hidden; }
+.crest-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }

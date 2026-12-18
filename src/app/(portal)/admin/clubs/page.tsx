@@ -1,3 +1,4 @@
+import { ClubCrest } from "@/components/ClubCrest";
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { requireRole } from "@/modules/auth/session";
@@ -31,9 +32,7 @@ export default async function AdminClubs({
             className="card"
             style={{ display: "flex", gap: 12, alignItems: "center", textDecoration: "none", color: "inherit" }}
           >
-            <div className="crest" style={{ background: c.color ?? "#333", width: 40, height: 40, fontSize: 14 }} aria-hidden>
-              {c.short_name}
-            </div>
+            <ClubCrest club={c} size={40} />
             <div>
               <b>{c.name}</b>
               <div className="muted" style={{ fontSize: 13 }}>
