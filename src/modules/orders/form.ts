@@ -171,8 +171,7 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
   let q = supabase
     .from("team_orders")
     .select(
-      "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, submitted_at, team_id, club_id, " +
-        "order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, tracking_number",
+      "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, submitted_at, team_id, club_id, order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, tracking_number",
     )
     .eq("id", orderId);
   if (teamId) q = q.eq("team_id", teamId);
