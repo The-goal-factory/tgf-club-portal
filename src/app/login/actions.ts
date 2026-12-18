@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
 const LoginSchema = z.object({
@@ -30,13 +31,22 @@ export async function signIn(formData: FormData) {
   redirect(next);
 }
 
-/** Sends a password reset link. Always shows the same message so nobody can tell which emails have accounts. */
+/**
+ * Sends a password reset link.
+ * The link must work in any browser or device (people ask on a laptop and open the email on
+ * their phone). The default PKCE flow only works in the browser that asked, so this one call
+ * uses the implicit flow: the link carries the session in the URL fragment, which
+ * /auth/callback already handles. It uses the public anon key only and keeps no session.
+ * Always shows the same message, so nobody can tell which emails have accounts.
+ */
 export async function requestPasswordReset(formData: FormData) {
   const email = z.string().trim().email().safeParse(formData.get("email"));
   if (!email.success) redirect("/login/forgot?error=invalid");
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const supabase = await createClient();
+  const supabase = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
   await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${siteUrl}/auth/callback?next=set-password` });
   redirect("/login/forgot?sent=1");
 }
