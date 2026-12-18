@@ -5,7 +5,9 @@ import { StatusPill } from "@/components/StatusPill";
 import { requireRole } from "@/modules/auth/session";
 import { getReviewOrder, sizeRun } from "@/modules/orders/review";
 import { STATUS_LABEL, TGF_TRANSITIONS, type OrderStatus } from "@/modules/orders/status";
-import { moveOrderAction } from "../actions";
+import { moveOrderAction, setTrackingAction } from "../actions";
+import { OrderTimeline } from "@/components/OrderTimeline";
+import { orderTracking, PRODUCTION_STAGES } from "@/modules/orders/tracking";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (d: string | null) =>
@@ -44,6 +46,13 @@ export default async function AdminOrderPage({
   const pieces = order.lines.reduce((n, l) => n + l.quantity, 0);
   const missing = order.lines.filter((l) => !l.size).length;
   const VERSION: Record<string, string> = { player: "Player", fan: "Fan" };
+  const tracking = orderTracking({
+    status: order.status,
+    approved_at: order.approvedAt,
+    production_stage: order.productionStage,
+    production_stage_at: order.productionStageAt,
+    estimated_delivery_date: order.estimatedDeliveryDate,
+  });
 
   return (
     <>
@@ -53,7 +62,10 @@ export default async function AdminOrderPage({
             <Link href="/admin/orders">Team Orders</Link> · TGF-{order.number}
           </p>
           <h1>{order.club} · {order.team}</h1>
-          <p className="muted" style={{ margin: "4px 0 0" }}>{order.title}</p>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            {order.title}
+            {order.orderType === "quick" ? " · Quick order (quantities by size, no player names)" : ""}
+          </p>
         </div>
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <StatusPill status={order.status} />
@@ -122,6 +134,35 @@ export default async function AdminOrderPage({
             </form>
           )}
         </section>
+      )}
+
+      {tracking && (
+        <>
+          <OrderTimeline tracking={tracking} trackingNumber={order.trackingNumber} />
+          <section className="card">
+            <h2 style={{ marginTop: 0 }}>Update tracking for the club</h2>
+            <form action={setTrackingAction} style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+              <input type="hidden" name="orderId" value={order.id} />
+              <label className="field">
+                Current stage
+                <select className="input" name="stage" defaultValue={order.productionStage ?? ""}>
+                  <option value="">Automatic (from usual times)</option>
+                  {PRODUCTION_STAGES.map((s) => (
+                    <option key={s.key} value={s.key}>{s.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Estimated delivery (optional)
+                <input className="input" type="date" name="eta" defaultValue={order.estimatedDeliveryDate ?? ""} />
+              </label>
+              <button className="btn primary" type="submit">Save tracking</button>
+            </form>
+            <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
+              Confirm the real stage when it changes, for example if the factory is behind. Later dates are recalculated from it.
+            </p>
+          </section>
+        </>
       )}
 
       <section className="card">

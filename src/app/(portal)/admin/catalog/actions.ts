@@ -1,5 +1,7 @@
 "use server";
 
+import { removeProductImage, uploadProductImage } from "@/modules/catalog/images";
+
 import { redirect } from "next/navigation";
 import { requireRole } from "@/modules/auth/session";
 import { addCatalogItem, updateCatalogItem } from "@/modules/catalog/admin";
@@ -46,4 +48,18 @@ export async function updateCatalogItemAction(formData: FormData) {
     variantIds: formData.getAll("variantIds").map(String),
   });
   back(clubId, result, "product_saved");
+}
+
+export async function uploadProductImageAction(formData: FormData) {
+  await requireRole("tgf_admin");
+  const clubId = String(formData.get("clubId") ?? "");
+  const file = formData.get("image");
+  const result = await uploadProductImage(String(formData.get("productId") ?? ""), file instanceof File ? file : null);
+  back(clubId, result, "image_saved");
+}
+
+export async function removeProductImageAction(formData: FormData) {
+  await requireRole("tgf_admin");
+  const clubId = String(formData.get("clubId") ?? "");
+  back(clubId, await removeProductImage(String(formData.get("productId") ?? "")), "image_removed");
 }

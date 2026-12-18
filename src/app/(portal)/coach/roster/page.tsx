@@ -36,7 +36,6 @@ function PlayerFields({ p }: { p?: Player }) {
       </label>
       <SizeSelect name="jerseySize" label="Jersey" value={p?.jersey_size} />
       <SizeSelect name="shortsSize" label="Shorts" value={p?.shorts_size} />
-      <SizeSelect name="socksSize" label="Socks" value={p?.socks_size} />
     </>
   );
 }
@@ -50,7 +49,7 @@ export default async function RosterPage({
   if (!session.teamId) return <div className="card">Your account is not assigned to a team yet.</div>;
   const { ok, error, count } = await searchParams;
   const [team, players] = await Promise.all([getTeam(session.teamId), listPlayers(session.teamId)]);
-  const missingSizes = players.filter((p) => !p.jersey_size || !p.shorts_size || !p.socks_size).length;
+  const missingSizes = players.filter((p) => !p.jersey_size || !p.shorts_size).length;
 
   return (
     <>
@@ -74,7 +73,7 @@ export default async function RosterPage({
           <div className="tblwrap">
             <table>
               <thead>
-                <tr><th>#</th><th>Player</th><th>Jersey</th><th>Shorts</th><th>Socks</th><th></th></tr>
+                <tr><th>#</th><th>Player</th><th>Jersey</th><th>Shorts</th><th></th></tr>
               </thead>
               <tbody>
                 {players.map((p) => (
@@ -83,7 +82,6 @@ export default async function RosterPage({
                     <td>{p.first_name} {p.last_name}</td>
                     <td>{p.jersey_size ?? "—"}</td>
                     <td>{p.shorts_size ?? "—"}</td>
-                    <td>{p.socks_size ?? "—"}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       <details style={{ display: "inline-block" }}>
                         <summary className="btn">Edit</summary>
@@ -144,7 +142,7 @@ export default async function RosterPage({
               name="pasted"
               rows={6}
               style={{ width: "100%", marginTop: 8, fontFamily: "monospace" }}
-              placeholder={"First name,Last name,Number,Jersey size,Shorts size,Socks size\nAlex,Sample,7,YM,YM,YM"}
+              placeholder={"First name,Last name,Number,Jersey size,Shorts size\nAlex,Sample,7,YM,YM"}
             />
           </details>
           <div>

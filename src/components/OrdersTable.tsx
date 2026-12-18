@@ -1,6 +1,17 @@
 import type { OrderSummary } from "@/modules/orders/queries";
 import Link from "next/link";
+import { orderTracking, PRODUCTION_STAGES, shortDate } from "@/modules/orders/tracking";
 import { StatusPill } from "./StatusPill";
+
+/** "Sewing · est. Jan 18" once in production; the date the club asked for before that. */
+function delivery(o: OrderSummary) {
+  const t = orderTracking(o);
+  if (!t) return date(o.requested_delivery_date);
+  if (o.status === "delivered") return "Delivered";
+  const current = t.steps.find((s) => s.state === "current");
+  const stage = PRODUCTION_STAGES.find((s) => s.key === current?.key)?.label;
+  return `${stage ? `${stage} · ` : ""}est. ${shortDate(t.estimatedDelivery)}`;
+}
 
 const money = (n: number) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (d: string | null) =>
@@ -44,9 +55,12 @@ export function OrdersTable({
               </td>
               {showClub && <td>{o.club?.name}</td>}
               <td>{o.team?.name}</td>
-              <td>{o.title}</td>
+              <td>
+                {o.title}
+                {o.order_type === "quick" && <span className="muted" style={{ fontSize: 12 }}> · quick order</span>}
+              </td>
               <td>{date(o.created_at)}</td>
-              <td>{date(o.requested_delivery_date)}</td>
+              <td style={{ whiteSpace: "nowrap" }}>{delivery(o)}</td>
               <td className="r">{money(o.total)}</td>
               <td><StatusPill status={o.status} /></td>
             </tr>

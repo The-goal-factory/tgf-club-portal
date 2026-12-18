@@ -41,12 +41,18 @@ export default async function CoachDashboard() {
         <div className="card stat"><div className="n">{pending}</div><span className="muted">Pending</span></div>
       </div>
 
-      <Link className="btn primary" href="/coach/orders/new" style={{ padding: 18, fontFamily: "var(--font-display)", fontSize: 20, textTransform: "uppercase" }}>
-        Create new team order
-      </Link>
+      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <p className="eyebrow">Quick actions</p>
+        <div className="grid">
+          <Link className="btn primary" href="/coach/orders/new" style={{ padding: 16 }}>Order by player</Link>
+          <Link className="btn" href="/coach/orders/new?type=quick" style={{ padding: 16 }}>Quick order (sizes only)</Link>
+          <Link className="btn" href="/coach/roster" style={{ padding: 16 }}>Manage roster</Link>
+          <Link className="btn" href="/coach/products" style={{ padding: 16 }}>Club products</Link>
+        </div>
+      </section>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <p className="eyebrow">Recent orders</p>
+        <p className="eyebrow">Your orders · status and estimated delivery</p>
         <OrdersTable orders={orders.slice(0, 5)} linkBase="/coach/orders" />
       </section>
     </>

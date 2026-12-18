@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/modules/auth/session";
 import { canTgfMove, type OrderStatus } from "@/modules/orders/status";
-import { moveOrder } from "@/modules/orders/review";
+import { moveOrder, setTracking } from "@/modules/orders/review";
 import { createDraftOrderForTeamOrder, type DraftOrderResult } from "@/modules/shopify/draftOrders";
 
 /**
@@ -66,4 +66,18 @@ export async function approveWithInvoice(orderId: string): Promise<DraftOrderRes
 
   revalidatePath("/admin/orders"); // path revalidation only re-renders; no shared data cache is used
   return result;
+}
+
+/** TGF confirms the production stage or the estimated delivery date shown to the club. */
+export async function setTrackingAction(formData: FormData) {
+  await requireRole("tgf_admin");
+  const orderId = String(formData.get("orderId") ?? "");
+  const result = await setTracking({
+    orderId,
+    stage: String(formData.get("stage") ?? ""),
+    eta: String(formData.get("eta") ?? ""),
+  });
+  const base = `/admin/orders/${encodeURIComponent(orderId)}`;
+  if (!result.ok) redirect(`${base}?error=${encodeURIComponent(result.error)}`);
+  redirect(`${base}?ok=tracking_saved`);
 }

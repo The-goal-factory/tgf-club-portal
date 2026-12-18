@@ -28,6 +28,7 @@ export type FormItem = {
   version: "player" | "fan" | null;
   personalizable: boolean;
   price: number;
+  imageUrl: string | null;
   sizes: { variantId: string; size: string }[];
 };
 
@@ -67,6 +68,12 @@ export type OrderForm = {
     notes: string | null;
     tgfComment: string | null;
     submittedAt: string | null;
+    orderType: "roster" | "quick";
+    approvedAt: string | null;
+    productionStage: string | null;
+    productionStageAt: string | null;
+    estimatedDeliveryDate: string | null;
+    trackingNumber: string | null;
     teamId: string;
     clubId: string;
   };
@@ -99,7 +106,7 @@ export async function listTeamItems(clubId: string, teamId: string): Promise<For
     .from("club_catalog_items")
     .select(
       "id, team_id, club_price, uniform_type, version, personalizable, active, " +
-        "product:products(title, product_type), approved:club_catalog_variants(variant:product_variants(id, size, deleted_at))",
+        "product:products(title, product_type, image_url), approved:club_catalog_variants(variant:product_variants(id, size, deleted_at))",
     )
     .eq("club_id", clubId)
     .eq("active", true)
@@ -112,7 +119,7 @@ export async function listTeamItems(clubId: string, teamId: string): Promise<For
     uniform_type: string | null;
     version: "player" | "fan" | null;
     personalizable: boolean;
-    product: { title: string; product_type: string | null } | null;
+    product: { title: string; product_type: string | null; image_url: string | null } | null;
     approved: { variant: { id: string; size: string | null; deleted_at: string | null } | null }[];
   };
   const typeRank = (u: string | null) => ["home", "away", "training"].indexOf(u ?? "") + 1 || 9;
@@ -126,6 +133,7 @@ export async function listTeamItems(clubId: string, teamId: string): Promise<For
       version: r.version,
       personalizable: r.personalizable && r.version !== "fan",
       price: Number(r.club_price),
+      imageUrl: r.product?.image_url ?? null,
       sizes: r.approved
         .map((a) => a.variant)
         .filter((v): v is { id: string; size: string; deleted_at: null } => !!v && !!v.size && !v.deleted_at)
@@ -163,7 +171,8 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
   let q = supabase
     .from("team_orders")
     .select(
-      "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, submitted_at, team_id, club_id",
+      "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, submitted_at, team_id, club_id, " +
+        "order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, tracking_number",
     )
     .eq("id", orderId);
   if (teamId) q = q.eq("team_id", teamId);
@@ -214,6 +223,12 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
       notes: o.notes,
       tgfComment: o.tgf_comment,
       submittedAt: o.submitted_at,
+      orderType: o.order_type as "roster" | "quick",
+      approvedAt: o.approved_at,
+      productionStage: o.production_stage,
+      productionStageAt: o.production_stage_at,
+      estimatedDeliveryDate: o.estimated_delivery_date,
+      trackingNumber: o.tracking_number,
       teamId: o.team_id,
       clubId: o.club_id,
     },
@@ -347,6 +362,7 @@ export async function saveOrderGrid(orderId: string, teamId: string, input: Grid
   const form = await getOrderForm(orderId, teamId);
   if (!form) return { ok: false, error: "Order not found" };
   if (!form.editable) return { ok: false, error: "This order can no longer be edited" };
+  if (form.order.orderType === "quick") return { ok: false, error: "Use the quick order form for this order" };
 
   const header = z
     .object({ title: NewOrderSchema.shape.title, requestedDeliveryDate: optionalDate, notes: NewOrderSchema.shape.notes })
@@ -473,6 +489,10 @@ export async function removeItemFromOrder(orderId: string, teamId: string, itemI
 export function orderProblems(form: OrderForm): string[] {
   const problems: string[] = [];
   if (!form.lines.length) problems.push("The order has no products yet.");
+  if (form.order.orderType === "quick") {
+    if (form.lines.some((l) => !l.variantId)) problems.push("Every line needs a size.");
+    return problems;
+  }
 
   const items = new Map(form.items.map((i) => [i.id, i]));
   const missingSize = new Set<string>();
@@ -525,5 +545,104 @@ export async function deleteDraft(orderId: string, teamId: string): Promise<Resu
     .eq("status", "draft")
     .select("id");
   if (error || !data?.length) return { ok: false, error: "Only drafts can be deleted" };
+  return { ok: true };
+}
+
+// ---- Quick orders ------------------------------------------------------------------------
+// For partners that order a number of uniforms by size (e.g. 5 sets, 30 uniforms) without a
+// roster: no player names or numbers, just quantities. Same review, export and tracking.
+
+export const QUICK_LINE_NAME = "Team order";
+export const QUICK_MAX_QTY = 500;
+
+export async function createQuickOrder(
+  session: { userId: string; fullName: string; email: string },
+  team: { id: string; clubId: string },
+  raw: { title: string; requestedDeliveryDate: string; notes: string },
+): Promise<Result<{ id: string }>> {
+  const parsed = NewOrderSchema.pick({ title: true, requestedDeliveryDate: true, notes: true }).safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form" };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data: teamRow } = await supabase.from("teams").select("season_id").eq("id", team.id).maybeSingle();
+  const { data: order, error } = await supabase
+    .from("team_orders")
+    .insert({
+      title: v.title,
+      club_id: team.clubId,
+      team_id: team.id,
+      season_id: teamRow?.season_id ?? null,
+      created_by: session.userId,
+      contact_name: session.fullName || null,
+      contact_email: session.email || null,
+      requested_delivery_date: v.requestedDeliveryDate,
+      notes: v.notes,
+      order_type: "quick",
+    })
+    .select("id")
+    .single();
+  if (error || !order) return { ok: false, error: "Could not create the order" };
+  return { ok: true, data: { id: order.id } };
+}
+
+/** Replaces a quick order's lines: quantities keyed "itemId:variantId". */
+export async function saveQuickOrder(
+  orderId: string,
+  teamId: string,
+  input: { title: string; requestedDeliveryDate: string; notes: string; quantities: Record<string, string> },
+): Promise<Result> {
+  const form = await getOrderForm(orderId, teamId);
+  if (!form) return { ok: false, error: "Order not found" };
+  if (form.order.orderType !== "quick") return { ok: false, error: "This is not a quick order" };
+  if (!form.editable) return { ok: false, error: "This order can no longer be edited" };
+
+  const header = NewOrderSchema.pick({ title: true, requestedDeliveryDate: true, notes: true }).safeParse(input);
+  if (!header.success) return { ok: false, error: header.error.issues[0]?.message ?? "Please check the form" };
+
+  const items = new Map(form.items.map((i) => [i.id, i]));
+  const rows: Record<string, unknown>[] = [];
+  for (const [key, value] of Object.entries(input.quantities)) {
+    const text = value.trim();
+    if (text === "" || text === "0") continue;
+    const qty = Number(text);
+    const [itemId, variantId] = key.split(":");
+    const item = items.get(itemId);
+    if (!item) continue;
+    const size = item.sizes.find((s) => s.variantId === variantId);
+    if (!size) return { ok: false, error: `That size is not available for ${item.title}` };
+    if (!Number.isInteger(qty) || qty < 0 || qty > QUICK_MAX_QTY) {
+      return { ok: false, error: `${item.title} ${size.size}: enter a whole number from 0 to ${QUICK_MAX_QTY}` };
+    }
+    rows.push({
+      team_order_id: orderId,
+      player_id: null,
+      player_name: QUICK_LINE_NAME,
+      catalog_item_id: itemId,
+      variant_id: variantId,
+      quantity: qty,
+      unit_price: 0, // the database sets the club price
+    });
+  }
+
+  const supabase = await createClient();
+  const { error: hErr } = await supabase
+    .from("team_orders")
+    .update({
+      title: header.data.title,
+      requested_delivery_date: header.data.requestedDeliveryDate,
+      notes: header.data.notes,
+    })
+    .eq("id", orderId);
+  if (hErr) return { ok: false, error: "Could not save the order" };
+
+  const oldIds = form.lines.map((l) => l.id);
+  if (rows.length) {
+    const { error } = await supabase.from("team_order_lines").insert(rows);
+    if (error) return { ok: false, error: "Could not save the quantities" };
+  }
+  if (oldIds.length) {
+    const { error } = await supabase.from("team_order_lines").delete().in("id", oldIds);
+    if (error) return { ok: false, error: "Could not save the quantities" };
+  }
   return { ok: true };
 }

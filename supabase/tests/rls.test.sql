@@ -350,4 +350,33 @@ insert into storage.objects (bucket_id, name) values ('club-logos', '11111111-00
 select from tests.ok((select count(*) from storage.objects where bucket_id = 'club-logos') = 1, 'TGF uploads a club logo');
 reset role;
 
+-- Pilot features: quick orders, production tracking, product images --------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+insert into public.team_orders (id, title, club_id, team_id, created_by, order_type)
+values ('77777777-0000-0000-0000-0000000000d1', 'Extra sets', '11111111-0000-0000-0000-000000000001',
+        '33333333-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000003', 'quick');
+insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
+select '77777777-0000-0000-0000-0000000000d1', 'Team order', home_item, home_ym, 5, 0 from fx6;
+select from tests.ok((select total = 190 from public.team_orders where id = '77777777-0000-0000-0000-0000000000d1'),
+                     'quick order: 5 home jerseys at club price, no name so no fee (5 x 38)');
+select from tests.denied($$update public.team_orders set production_stage = 'sewing' where id = '77777777-0000-0000-0000-0000000000d1'$$,
+                         'coach A cannot set the production stage');
+select from tests.denied($$update public.team_orders set estimated_delivery_date = '2027-01-01' where id = '77777777-0000-0000-0000-0000000000d1'$$,
+                         'coach A cannot set the estimated delivery date');
+select from tests.denied($$update public.team_orders set order_type = 'roster' where id = '77777777-0000-0000-0000-0000000000d1'$$,
+                         'coach A cannot change the order type');
+select from tests.denied($$insert into storage.objects (bucket_id, name) values ('product-images', 'x/image.png')$$,
+                         'coach A cannot upload product images');
+
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+update public.team_orders set production_stage = 'sewing', estimated_delivery_date = '2027-01-20'
+ where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select production_stage = 'sewing' and production_stage_at is not null
+                        from public.team_orders where id = '77777777-0000-0000-0000-00000000000a'),
+                     'TGF confirms a production stage and its date is recorded');
+insert into storage.objects (bucket_id, name) values ('product-images', '44444444-0000-0000-0000-000000000001/image.png');
+select from tests.ok((select count(*) from storage.objects where bucket_id = 'product-images') = 1, 'TGF uploads a product image');
+reset role;
+
 \echo 'All RLS tests passed'

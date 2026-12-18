@@ -163,6 +163,7 @@ export type CatalogRow = {
     title: string;
     product_type: string | null;
     shopify_product_id: number | null;
+    image_url: string | null;
     variants: { id: string; size: string | null; base_price: number | null; deleted_at: string | null }[];
   } | null;
   approved: { variant_id: string }[];
@@ -174,7 +175,7 @@ export async function listClubCatalog(clubId: string): Promise<CatalogRow[]> {
     .from("club_catalog_items")
     .select(
       "id, team_id, club_price, uniform_type, personalizable, version, active, " +
-        "product:products(id, title, product_type, shopify_product_id, variants:product_variants(id, size, base_price, deleted_at)), " +
+        "product:products(id, title, product_type, shopify_product_id, image_url, variants:product_variants(id, size, base_price, deleted_at)), " +
         "approved:club_catalog_variants(variant_id)",
     )
     .eq("club_id", clubId);

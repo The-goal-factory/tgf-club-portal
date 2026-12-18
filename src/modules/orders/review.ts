@@ -45,6 +45,10 @@ export type ReviewOrder = {
   createdAt: string;
   submittedAt: string | null;
   approvedAt: string | null;
+  orderType: "roster" | "quick";
+  productionStage: string | null;
+  productionStageAt: string | null;
+  estimatedDeliveryDate: string | null;
   personalizationFee: number;
   lines: ReviewLine[];
   history: { toStatus: OrderStatus; comment: string | null; at: string; by: string | null }[];
@@ -62,7 +66,8 @@ export async function getReviewOrder(orderId: string): Promise<ReviewOrder | nul
     .from("team_orders")
     .select(
       "id, order_number, title, status, total, contact_name, contact_email, requested_delivery_date, notes, tgf_comment, " +
-        "tracking_number, created_at, submitted_at, approved_at, club:clubs(name, personalization_fee), team:teams(name), season:seasons(name)",
+        "tracking_number, created_at, submitted_at, approved_at, order_type, production_stage, production_stage_at, estimated_delivery_date, " +
+        "club:clubs(name, personalization_fee), team:teams(name), season:seasons(name)",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -82,6 +87,10 @@ export async function getReviewOrder(orderId: string): Promise<ReviewOrder | nul
     created_at: string;
     submitted_at: string | null;
     approved_at: string | null;
+    order_type: "roster" | "quick";
+    production_stage: string | null;
+    production_stage_at: string | null;
+    estimated_delivery_date: string | null;
     club: { name: string; personalization_fee: number } | null;
     team: { name: string } | null;
     season: { name: string } | null;
@@ -154,6 +163,10 @@ export async function getReviewOrder(orderId: string): Promise<ReviewOrder | nul
     createdAt: order.created_at,
     submittedAt: order.submitted_at,
     approvedAt: order.approved_at,
+    orderType: order.order_type,
+    productionStage: order.production_stage,
+    productionStageAt: order.production_stage_at,
+    estimatedDeliveryDate: order.estimated_delivery_date,
     personalizationFee: Number(order.club?.personalization_fee ?? 0),
     lines: rows,
     history: ((hist ?? []) as unknown as HistRow[]).map((h) => ({
@@ -227,6 +240,29 @@ export async function moveOrder(userId: string, raw: unknown): Promise<Result> {
 
   const { data, error } = await supabase.from("team_orders").update(patch).eq("id", v.orderId).select("id");
   if (error || !data?.length) return { ok: false, error: "Could not update the order" };
+  return { ok: true };
+}
+
+// ---- Production tracking (TGF) -----------------------------------------------------------
+
+const TrackingSchema = z.object({
+  orderId: z.string().uuid(),
+  stage: z.enum(["", "processing", "sublimation", "sewing", "factory_shipped", "in_transit"]),
+  eta: z.string().trim().refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Dates must be YYYY-MM-DD"),
+});
+
+/** TGF confirms the real production stage and/or the estimated delivery date. Empty = automatic. */
+export async function setTracking(raw: unknown): Promise<Result> {
+  const parsed = TrackingSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Please check the form" };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("team_orders")
+    .update({ production_stage: v.stage || null, estimated_delivery_date: v.eta || null })
+    .eq("id", v.orderId)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: "Could not update the tracking" };
   return { ok: true };
 }
 
