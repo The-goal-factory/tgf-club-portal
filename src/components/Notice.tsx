@@ -25,6 +25,9 @@ const OK_MESSAGES: Record<string, string> = {
   status_quality_control: "Marked as in quality control.",
   status_shipped: "Marked as shipped.",
   status_delivered: "Marked as delivered.",
+  admin_sent: "Invitation sent. They become a TGF admin when they create their password.",
+  admin_added: "That person already had an account and is now a TGF admin.",
+  admin_removed: "TGF admin access removed.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 
