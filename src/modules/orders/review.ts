@@ -242,8 +242,9 @@ export async function moveOrder(userId: string, raw: unknown): Promise<Result> {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
     patch.invoice_url = `${siteUrl}/pay/${v.orderId}`;
     patch.invoice_sent_at = now;
-    patch.payment_status = "pending";
-    patch.payment_method = "payment_link";
+    // Values must match the team_orders check constraints.
+    patch.payment_status = "unpaid";
+    patch.payment_method = "invoice";
   }
   if (from === "payment_pending" && v.to === "confirmed") {
     // TGF marks it paid by hand (paid outside the portal).
