@@ -33,6 +33,9 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
       <div>
         <p className="eyebrow">{team?.name} · {players.length} players</p>
         <h1>New Team Order</h1>
+        <p className="muted" style={{ margin: "4px 0 0" }}>
+          Delivery usually takes about 4 weeks from payment. You&apos;ll see the estimated date on the order once production starts.
+        </p>
       </div>
 
       <div className="grid" role="tablist" aria-label="Order type">
@@ -65,10 +68,6 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
                   Order name
                   <input className="input" name="title" required minLength={3} maxLength={80} defaultValue={`${team?.name ?? "Team"} · extra sets`} />
                 </label>
-                <label className="field">
-                  Needed by (optional)
-                  <input className="input" name="requestedDeliveryDate" type="date" />
-                </label>
               </div>
               <label className="field">
                 Notes for The Goal Factory (optional)
@@ -98,10 +97,6 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
               <label className="field">
                 Order name
                 <input className="input" name="title" required minLength={3} maxLength={80} defaultValue={defaultTitle} />
-              </label>
-              <label className="field">
-                Needed by (optional)
-                <input className="input" name="requestedDeliveryDate" type="date" />
               </label>
             </div>
             <label className="field">

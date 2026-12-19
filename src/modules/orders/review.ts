@@ -333,7 +333,6 @@ export function buildFactoryExport(order: ReviewOrder): { filename: string; data
     ["Coach", [order.coachName, order.coachEmail].filter(Boolean).join(" · ")],
     ["Submitted", dateText(order.submittedAt)],
     ["Approved by TGF", dateText(order.approvedAt)],
-    ["Needed by", dateText(order.requestedDeliveryDate)],
     [
       "Personalization",
       `Name and number on Player version jerseys · numbers not on shorts · ${fee > 0 ? `$${fee.toFixed(2)} per name` : "no extra charge"}`,
