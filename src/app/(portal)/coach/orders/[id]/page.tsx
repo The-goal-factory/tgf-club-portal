@@ -6,6 +6,7 @@ import { requireRole } from "@/modules/auth/session";
 import { getOrderForm, NAME_ON_BACK_MAX, orderProblems, type FormLine, type OrderForm } from "@/modules/orders/form";
 import { STATUS_LABEL } from "@/modules/orders/status";
 import { orderTracking } from "@/modules/orders/tracking";
+import { getPayment } from "@/modules/payments/demo";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { QuickOrder } from "./QuickOrder";
 import { addItemAction, deleteDraftAction, removeItemAction, saveOrderAction, submitOrderAction } from "../actions";
@@ -50,7 +51,7 @@ export default async function OrderPage({
   const session = await requireRole("coach");
   if (!session.teamId) notFound();
   const [{ id }, { ok, error }] = await Promise.all([params, searchParams]);
-  const form = await getOrderForm(id, session.teamId);
+  const [form, payment] = await Promise.all([getOrderForm(id, session.teamId), getPayment(id)]);
   if (!form) notFound();
 
   const { order, editable } = form;
@@ -94,6 +95,22 @@ export default async function OrderPage({
       )}
       {order.status === "rejected" && order.tgfComment && (
         <p className="alert" role="alert"><b>Rejected:</b> {order.tgfComment}</p>
+      )}
+
+      {order.status === "payment_pending" && payment?.invoiceUrl && (
+        <section className="card hero" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div>
+            <p className="eyebrow">Approved by The Goal Factory</p>
+            <h2 style={{ margin: "4px 0" }}>Pay ${payment.total.toLocaleString("en-US", { minimumFractionDigits: 2 })} to start production</h2>
+            <p className="muted" style={{ margin: 0 }}>Production and delivery dates start counting once the payment is received.</p>
+          </div>
+          <a className="btn primary" href={payment.invoiceUrl} style={{ padding: "14px 22px" }}>Pay now</a>
+        </section>
+      )}
+      {payment?.paidAt && (
+        <p className="pill t-good" style={{ alignSelf: "flex-start" }}>
+          Paid on {new Date(payment.paidAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+        </p>
       )}
 
       {tracking && <OrderTimeline tracking={tracking} trackingNumber={order.trackingNumber} />}

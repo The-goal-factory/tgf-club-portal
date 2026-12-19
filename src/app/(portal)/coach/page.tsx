@@ -6,15 +6,17 @@ import { countPlayers, getClub, getTeam } from "@/modules/clubs/queries";
 import { listOrders } from "@/modules/orders/queries";
 import { COUNTED_STATUSES } from "@/modules/analytics/spend";
 import { money } from "@/components/SpendBars";
+import { listAwaitingPayment } from "@/modules/payments/demo";
 
 export default async function CoachDashboard() {
   const session = await requireRole("coach");
   if (!session.teamId) return <div className="card">Your account is not assigned to a team yet.</div>;
 
-  const [team, players, orders] = await Promise.all([
+  const [team, players, orders, toPay] = await Promise.all([
     getTeam(session.teamId),
     countPlayers(session.teamId),
     listOrders({ teamId: session.teamId }),
+    listAwaitingPayment({ teamId: session.teamId }),
   ]);
   const club = team ? await getClub(team.club_id) : null;
   const pending = orders.filter((o) => ["submitted", "changes_requested", "payment_pending"].includes(o.status)).length;
@@ -33,6 +35,13 @@ export default async function CoachDashboard() {
           </p>
         </div>
       </section>
+
+      {toPay.map((o) => (
+        <div key={o.id} className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", borderColor: "var(--gold)" }}>
+          <span><b>TGF-{o.order_number} is approved.</b> Pay {money(Number(o.total))} to start production.</span>
+          {o.invoice_url && <a className="btn primary" href={o.invoice_url}>Pay now</a>}
+        </div>
+      ))}
 
       {needsFix && (
         <p className="alert">TGF asked for changes on TGF-{needsFix.order_number}. Open it from Orders to fix it.</p>

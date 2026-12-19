@@ -397,4 +397,13 @@ select from tests.denied($$update public.clubs set cashback_percent = 80 where i
                          'cashback rate is capped at 50%');
 reset role;
 
+-- Payments: clubs can never mark an order paid or confirmed themselves -----------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.denied($$update public.team_orders set paid_at = now(), payment_status = 'paid' where id = '77777777-0000-0000-0000-0000000000d1'$$,
+                         'coach A cannot mark its own order as paid');
+select from tests.denied($$update public.team_orders set invoice_url = 'https://example.com' where id = '77777777-0000-0000-0000-0000000000d1'$$,
+                         'coach A cannot change the payment link');
+reset role;
+
 \echo 'All RLS tests passed'
