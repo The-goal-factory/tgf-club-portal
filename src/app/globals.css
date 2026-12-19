@@ -141,3 +141,14 @@ td.r, th.r { text-align: right; }
 .bar-pipe { background: var(--gold); opacity: .35; }
 .bar-value { text-align: right; white-space: nowrap; }
 @media (max-width: 640px) { .bar-row { grid-template-columns: minmax(0, 1fr) auto; } .bar-track { grid-column: 1 / -1; order: 3; } }
+
+/* club teams */
+.team-card { text-decoration: none; color: inherit; display: block; transition: border-color .15s; }
+.team-card:hover { border-color: var(--gold); }
+.team-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.team-stats div { display: flex; flex-direction: column; }
+.team-stats b { font-family: var(--font-display), sans-serif; font-size: 18px; }
+.team-stats span { font-size: 12px; color: var(--muted); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chips a { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 13px; font-weight: 700; }
+.chips a[aria-current="page"] { border-color: var(--gold); color: var(--gold); }

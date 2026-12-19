@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ClubCrest } from "@/components/ClubCrest";
 import { requireRole } from "@/modules/auth/session";
 import { getClub, listTeams } from "@/modules/clubs/queries";
@@ -57,7 +58,7 @@ export default async function ClubOverview() {
           <thead><tr><th>Team</th><th>Age group</th><th>Season</th></tr></thead>
           <tbody>
             {teams.map((t) => (
-              <tr key={t.id}><td><b>{t.name}</b></td><td>{t.age_group}</td><td>{t.season?.name ?? "—"}</td></tr>
+              <tr key={t.id}><td><Link href={`/club/teams/${t.id}`}><b>{t.name}</b></Link></td><td>{t.age_group}</td><td>{t.season?.name ?? "—"}</td></tr>
             ))}
           </tbody>
         </table>

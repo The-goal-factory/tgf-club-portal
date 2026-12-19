@@ -4,6 +4,7 @@ import type { OrderStatus } from "./status";
 
 export type OrderSummary = {
   id: string;
+  team_id: string;
   order_number: number;
   title: string;
   status: OrderStatus;
@@ -25,7 +26,7 @@ export async function listOrders(filter: { teamId?: string; clubId?: string; sta
   let q = supabase
     .from("team_orders")
     .select(
-      "id, order_number, title, status, total, requested_delivery_date, created_at, order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, team:teams(name), club:clubs(name)",
+      "id, team_id, order_number, title, status, total, requested_delivery_date, created_at, order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, team:teams(name), club:clubs(name)",
     )
     .order("created_at", { ascending: false });
   if (filter.teamId) q = q.eq("team_id", filter.teamId);

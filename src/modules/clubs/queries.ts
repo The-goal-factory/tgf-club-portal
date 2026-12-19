@@ -71,3 +71,35 @@ export async function countPlayers(teamId: string): Promise<number> {
     .eq("active", true);
   return count ?? 0;
 }
+
+export type RosterPlayer = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  jersey_number: number | null;
+  jersey_size: string | null;
+  shorts_size: string | null;
+};
+
+/** Active players of a team (RLS: the team's coach, its club admin and TGF). */
+export async function listPlayers(teamId: string): Promise<RosterPlayer[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("players")
+    .select("id, first_name, last_name, jersey_number, jersey_size, shorts_size")
+    .eq("team_id", teamId)
+    .eq("active", true)
+    .order("jersey_number", { ascending: true, nullsFirst: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Active players per team for the teams the signed-in user can see. */
+export async function countPlayersByTeam(teamIds: string[]): Promise<Map<string, number>> {
+  const m = new Map<string, number>();
+  if (!teamIds.length) return m;
+  const supabase = await createClient();
+  const { data } = await supabase.from("players").select("team_id").eq("active", true).in("team_id", teamIds);
+  for (const p of data ?? []) m.set(p.team_id, (m.get(p.team_id) ?? 0) + 1);
+  return m;
+}
