@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { BrandLogo } from "@/components/BrandLogo";
 
 async function setPassword(formData: FormData) {
   "use server";
@@ -23,6 +24,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
   return (
     <main className="login" style={{ gridTemplateColumns: "1fr" }}>
       <section className="form">
+        <BrandLogo width={200} />
         <p className="eyebrow">TGF Club Portal</p>
         <h2>Create your password</h2>
         {error && (

@@ -61,8 +61,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* shell */
 .app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100%; }
 .side { background: var(--side); color: var(--side-ink); display: flex; flex-direction: column; gap: 20px; padding: 20px 14px; position: sticky; top: 0; height: 100vh; }
-.brand { padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
-.brand b { font-family: var(--font-display), sans-serif; color: var(--gold); font-size: 19px; line-height: 1.05; }
+.brand { padding: 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.brand img { display: block; max-width: 100%; height: auto; }
+.login .form .brand { padding: 0; margin-bottom: 8px; }
+.login .form .brand img { background: #000; padding: 12px 14px; border-radius: 8px; box-sizing: content-box; }
+.side-club { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-top: 1px solid var(--side-hi); border-bottom: 1px solid var(--side-hi); }
+.side-club b { display: block; font-size: 14px; line-height: 1.2; }
+.side-club small { color: var(--side-muted); font-size: 12px; }
 .brand span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--side-muted); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { padding: 9px 10px; border-radius: 4px; text-decoration: none; font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }

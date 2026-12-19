@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { BrandLogo } from "@/components/BrandLogo";
 
 /**
  * Landing page for links in Supabase's DEFAULT email templates (invite, recovery).
@@ -62,6 +63,7 @@ export default function AuthCallback() {
   return (
     <main className="login" style={{ gridTemplateColumns: "1fr" }}>
       <section className="form">
+        <BrandLogo width={200} />
         <p className="eyebrow">TGF Club Portal</p>
         <h2>{failed ? "This link is no longer valid" : "Signing you in…"}</h2>
       </section>

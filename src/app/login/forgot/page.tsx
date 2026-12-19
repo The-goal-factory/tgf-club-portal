@@ -1,4 +1,5 @@
 import { requestPasswordReset } from "../actions";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default async function ForgotPasswordPage({
   searchParams,
@@ -10,6 +11,7 @@ export default async function ForgotPasswordPage({
   return (
     <main className="login" style={{ gridTemplateColumns: "1fr" }}>
       <section className="form">
+        <BrandLogo width={200} />
         <p className="eyebrow">TGF Club Portal</p>
         <h2>Reset your password</h2>
         {sent ? (
