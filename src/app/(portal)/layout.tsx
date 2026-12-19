@@ -14,22 +14,20 @@ export default async function PortalLayout({ children }: { children: React.React
   let club: SidebarClub | null = null;
   if (session.role !== "tgf_admin" && session.clubId) {
     const supabase = await createClient();
-    const { data } = await supabase
-      .from("clubs")
-      .select("name, short_name, color, logo_url")
-      .eq("id", session.clubId)
-      .maybeSingle();
-    let teamName: string | null = null;
-    let seasonName: string | null = null;
-    if (session.role === "coach" && session.teamId) {
-      const { data: team } = await supabase.from("teams").select("name, season:seasons(name)").eq("id", session.teamId).maybeSingle();
-      const t = team as unknown as { name: string; season: { name: string } | null } | null;
-      teamName = t?.name ?? null;
-      seasonName = t?.season?.name ?? null;
-    } else {
-      const { data: season } = await supabase.from("seasons").select("name").eq("club_id", session.clubId).eq("is_current", true).maybeSingle();
-      seasonName = season?.name ?? null;
-    }
+    // One round of queries in parallel: club, and the coach's team (or the club's current season).
+    const [clubRes, teamRes, seasonRes] = await Promise.all([
+      supabase.from("clubs").select("name, short_name, color, logo_url").eq("id", session.clubId).maybeSingle(),
+      session.role === "coach" && session.teamId
+        ? supabase.from("teams").select("name, season:seasons(name)").eq("id", session.teamId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      session.role !== "coach"
+        ? supabase.from("seasons").select("name").eq("club_id", session.clubId).eq("is_current", true).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    const data = clubRes.data;
+    const t = teamRes.data as unknown as { name: string; season: { name: string } | null } | null;
+    const teamName: string | null = t?.name ?? null;
+    const seasonName: string | null = t?.season?.name ?? (seasonRes.data as { name: string } | null)?.name ?? null;
     if (data) club = { ...data, teamName, seasonName };
   }
 
