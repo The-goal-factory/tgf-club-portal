@@ -406,4 +406,24 @@ select from tests.denied($$update public.team_orders set invoice_url = 'https://
                          'coach A cannot change the payment link');
 reset role;
 
+-- TGF approves with a payment link (same values the portal writes) ---------------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+update public.team_orders
+   set status = 'submitted' where id = '77777777-0000-0000-0000-0000000000d1' and status = 'draft';
+update public.team_orders
+   set status = 'payment_pending', approved_at = now(), invoice_url = '/pay/77777777-0000-0000-0000-0000000000d1',
+       invoice_sent_at = now(), payment_status = 'unpaid', payment_method = 'invoice'
+ where id = '77777777-0000-0000-0000-0000000000d1';
+select from tests.ok((select status = 'payment_pending' and invoice_url is not null from public.team_orders
+                       where id = '77777777-0000-0000-0000-0000000000d1'),
+                     'TGF approves an order and attaches its payment link');
+update public.team_orders
+   set status = 'confirmed', payment_status = 'paid', paid_at = now(), amount_paid = total
+ where id = '77777777-0000-0000-0000-0000000000d1';
+select from tests.ok((select status = 'confirmed' and payment_status = 'paid' from public.team_orders
+                       where id = '77777777-0000-0000-0000-0000000000d1'),
+                     'paying the link confirms the order');
+reset role;
+
 \echo 'All RLS tests passed'
