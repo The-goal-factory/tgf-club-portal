@@ -33,6 +33,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/clubs", label: "Clubs & Teams" },
     { href: "/admin/catalog", label: "Products & Prices" },
     { href: "/admin/parent-orders", label: "Parent Orders" },
+    { href: "/admin/cashback", label: "Cashback" },
     { href: "/admin/team", label: "TGF Team" },
   ],
 };

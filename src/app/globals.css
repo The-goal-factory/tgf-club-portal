@@ -131,3 +131,13 @@ td.r, th.r { text-align: right; }
 .tl-next { opacity: 0.75; }
 .tl-now { margin-left: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #0b0b0a; background: var(--gold); padding: 2px 6px; border-radius: 3px; }
 .thumb { width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 8px; }
+
+/* season purchases bars */
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: minmax(80px, 120px) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.bar-label { font-weight: 700; }
+.bar-track { display: flex; height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.bar-fill { background: var(--gold); }
+.bar-pipe { background: var(--gold); opacity: .35; }
+.bar-value { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) { .bar-row { grid-template-columns: minmax(0, 1fr) auto; } .bar-track { grid-column: 1 / -1; order: 3; } }
