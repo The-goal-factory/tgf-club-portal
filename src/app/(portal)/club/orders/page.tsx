@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { OrdersTable } from "@/components/OrdersTable";
+import { OrdersProgressTable } from "@/components/OrdersProgressTable";
 import { requireRole } from "@/modules/auth/session";
 import { listTeams } from "@/modules/clubs/queries";
 import { listOrders } from "@/modules/orders/queries";
@@ -15,10 +15,10 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <div>
-        <p className="eyebrow">{selected ? selected.name : "All teams"}</p>
-        <h1>Team Orders</h1>
-      </div>
+      <header>
+        <p className="eb">{selected ? selected.name : "All teams"}</p>
+        <h1 className="h" style={{ fontSize: 56, marginTop: 10 }}>Team orders</h1>
+      </header>
       <nav className="chips" aria-label="Filter by team">
         <Link href="/club/orders" aria-current={!selected ? "page" : undefined}>All teams ({orders.length})</Link>
         {teams.map((t) => (
@@ -27,7 +27,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </nav>
-      <OrdersTable orders={shown} linkBase="/club/orders" />
+      <OrdersProgressTable orders={shown} linkBase="/club/orders" />
     </>
   );
 }

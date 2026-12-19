@@ -18,7 +18,7 @@ export default async function LoginPage({
   return (
     <div className="login">
       <section className="art">
-        <BrandLogo width={240} caption="Club Management Portal" />
+        <BrandLogo width={220} caption="Club Management Portal" tone="white" />
         <div>
           <p className="eyebrow" style={{ color: "var(--gold)" }}>Built to win</p>
           <h1>
