@@ -99,8 +99,11 @@ export function savedSizeFor(item: Pick<FormItem, "productType" | "title">, p: F
   return p.jerseySize;
 }
 
-/** Products in the team's catalog: club-wide items plus items only for this team. */
-export async function listTeamItems(clubId: string, teamId: string): Promise<FormItem[]> {
+/**
+ * Products in the team's catalog: club-wide items plus items only for this team. `includeIds`
+ * adds items TGF has since deactivated, so an existing order still shows everything it holds.
+ */
+export async function listTeamItems(clubId: string, teamId: string, includeIds: string[] = []): Promise<FormItem[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("club_catalog_items")
@@ -109,12 +112,12 @@ export async function listTeamItems(clubId: string, teamId: string): Promise<For
         "product:products(title, product_type, image_url), approved:club_catalog_variants(variant:product_variants(id, size, deleted_at))",
     )
     .eq("club_id", clubId)
-    .eq("active", true)
     .or(`team_id.is.null,team_id.eq.${teamId}`);
   if (error) throw error;
 
   type Row = {
     id: string;
+    active: boolean;
     club_price: number;
     uniform_type: string | null;
     version: "player" | "fan" | null;
@@ -125,6 +128,7 @@ export async function listTeamItems(clubId: string, teamId: string): Promise<For
   const typeRank = (u: string | null) => ["home", "away", "training"].indexOf(u ?? "") + 1 || 9;
 
   return ((data ?? []) as unknown as Row[])
+    .filter((r) => r.active || includeIds.includes(r.id))
     .map((r) => ({
       id: r.id,
       title: r.product?.title ?? "Product",
@@ -140,7 +144,7 @@ export async function listTeamItems(clubId: string, teamId: string): Promise<For
         .sort((a, b) => sizeRank(a.size) - sizeRank(b.size))
         .map((v) => ({ variantId: v.id, size: v.size })),
     }))
-    .filter((i) => i.sizes.length > 0)
+    .filter((i) => i.sizes.length > 0 || includeIds.includes(i.id))
     .sort((a, b) => typeRank(a.uniformType) - typeRank(b.uniformType) || a.title.localeCompare(b.title));
 }
 
@@ -178,7 +182,7 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
   const { data: o } = await q.maybeSingle();
   if (!o) return null;
 
-  const [items, allPlayers, linesRes, clubRes, histRes] = await Promise.all([
+  const [activeItems, allPlayers, linesRes, clubRes, histRes] = await Promise.all([
     listTeamItems(o.club_id, o.team_id),
     listTeamPlayers(o.team_id),
     supabase
@@ -192,6 +196,13 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
       .eq("team_order_id", o.id)
       .order("created_at"),
   ]);
+
+  // Lines can point to products TGF deactivated after the order was made: keep showing them.
+  const onOrderIds = [...new Set((linesRes.data ?? []).map((l) => l.catalog_item_id as string))];
+  const missing = onOrderIds.filter((id) => !activeItems.some((i) => i.id === id));
+  const items = missing.length
+    ? [...activeItems, ...(await listTeamItems(o.club_id, o.team_id, missing)).filter((i) => missing.includes(i.id))]
+    : activeItems;
 
   const lines: FormLine[] = (linesRes.data ?? []).map((l) => ({
     id: l.id,

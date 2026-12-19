@@ -28,12 +28,12 @@ export function summary(form: OrderForm) {
 }
 
 
-export function Summary({ rows, total }: { rows: ReturnType<typeof summary>; total: number }) {
+export function Summary({ rows, total, title = "Summary" }: { rows: ReturnType<typeof summary>; total: number; title?: string }) {
   if (!rows.length) return null;
   const fees = rows.reduce((n, r) => n + r.fees, 0);
   return (
     <section className="card">
-      <h2 style={{ marginTop: 0 }}>Summary</h2>
+      <h2 style={{ marginTop: 0, marginBottom: 16 }}>{title}</h2>
       <div className="tblwrap">
         <table>
           <thead>
@@ -59,7 +59,7 @@ export function Summary({ rows, total }: { rows: ReturnType<typeof summary>; tot
         </table>
       </div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
-        Prices are your club&apos;s prices. The Goal Factory confirms the final amount and sends the invoice after review.
+        Prices are your club&apos;s prices. When The Goal Factory approves the order, the club pays it with a payment link.
       </p>
     </section>
   );
