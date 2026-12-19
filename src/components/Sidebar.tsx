@@ -24,6 +24,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   ],
   club_admin: [
     { href: "/club", label: "Club Overview" },
+    { href: "/club/teams", label: "Teams" },
     { href: "/club/orders", label: "Team Orders" },
     { href: "/club/coaches", label: "Coaches" },
   ],
