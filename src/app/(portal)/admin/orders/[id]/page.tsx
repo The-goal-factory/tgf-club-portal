@@ -80,7 +80,7 @@ export default async function AdminOrderPage({
       <Notice ok={ok} error={error} />
 
       <div className="grid">
-        <div className="card stat"><div className="n">{players}</div><span className="muted">Players</span></div>
+        <div className="card stat"><div className="n">{order.orderType === "quick" ? "—" : players}</div><span className="muted">{order.orderType === "quick" ? "Players (quick order, sizes only)" : "Players"}</span></div>
         <div className="card stat"><div className="n">{pieces}</div><span className="muted">Pieces</span></div>
         <div className="card stat"><div className="n">{money(order.total)}</div><span className="muted">Total at club prices</span></div>
       </div>
