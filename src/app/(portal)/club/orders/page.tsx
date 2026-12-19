@@ -11,7 +11,7 @@ export default async function ClubOrders() {
         <p className="eyebrow">All teams</p>
         <h1>Team Orders</h1>
       </div>
-      <OrdersTable orders={orders} />
+      <OrdersTable orders={orders} linkBase="/club/orders" />
     </>
   );
 }

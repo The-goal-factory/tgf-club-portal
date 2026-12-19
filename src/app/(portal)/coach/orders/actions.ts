@@ -6,6 +6,7 @@ import {
   addItemToOrder,
   createDraftOrder,
   createQuickOrder,
+  createReorder,
   saveQuickOrder,
   deleteDraft,
   removeItemFromOrder,
@@ -145,4 +146,13 @@ export async function submitQuickAction(formData: FormData) {
   const saved = await saveQuickOrder(orderId, teamId, readQuick(formData));
   if (!saved.ok) back(orderId, saved, "");
   back(orderId, await submitOrder(orderId, teamId), "order_submitted");
+}
+
+export async function reorderAction(formData: FormData) {
+  const { session, teamId, clubId } = await coach();
+  const sourceId = str(formData, "orderId");
+  const result = await createReorder(session, { id: teamId, clubId }, sourceId);
+  if (!result.ok) redirect(`/coach/orders/${encodeURIComponent(sourceId)}?error=${encodeURIComponent(result.error)}`);
+  const { id, skipped } = result.data!;
+  redirect(`/coach/orders/${id}?ok=reordered${skipped ? `&count=${skipped}` : ""}`);
 }

@@ -645,3 +645,78 @@ export async function saveQuickOrder(
   }
   return { ok: true };
 }
+
+// ---- Reorder -------------------------------------------------------------------------------
+
+/**
+ * Starts a new draft from an earlier order of the same team: same products, sizes, numbers and
+ * names, at today's club prices (the database prices every line again). Players no longer on the
+ * roster and products TGF has removed are left out; a size TGF no longer offers is left empty so
+ * the coach picks it again. The coach reviews and sends it like any draft.
+ */
+export async function createReorder(
+  session: { userId: string; fullName: string; email: string },
+  team: { id: string; clubId: string },
+  sourceOrderId: string,
+): Promise<Result<{ id: string; skipped: number }>> {
+  const source = await getOrderForm(sourceOrderId, team.id);
+  if (!source) return { ok: false, error: "Order not found" };
+  if (source.order.status === "draft") return { ok: false, error: "This order is still a draft. Edit it instead." };
+
+  const supabase = await createClient();
+  const [items, players, { data: teamRow }] = await Promise.all([
+    listTeamItems(team.clubId, team.id),
+    listTeamPlayers(team.id),
+    supabase.from("teams").select("season_id").eq("id", team.id).maybeSingle(),
+  ]);
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const activePlayers = new Set(players.filter((p) => p.active).map((p) => p.id));
+
+  const title = `Reorder · ${source.order.title}`.slice(0, 80);
+  const { data: order, error } = await supabase
+    .from("team_orders")
+    .insert({
+      title,
+      club_id: team.clubId,
+      team_id: team.id,
+      season_id: teamRow?.season_id ?? null,
+      created_by: session.userId,
+      contact_name: session.fullName || null,
+      contact_email: session.email || null,
+      notes: `Copied from TGF-${source.order.number}`,
+      order_type: source.order.orderType,
+    })
+    .select("id")
+    .single();
+  if (error || !order) return { ok: false, error: "Could not create the order" };
+
+  let skipped = 0;
+  const rows = source.lines.flatMap((l) => {
+    const item = itemById.get(l.itemId);
+    if (!item || (l.playerId && !activePlayers.has(l.playerId))) {
+      skipped++;
+      return [];
+    }
+    const stillOffered = l.variantId && item.sizes.some((s) => s.variantId === l.variantId);
+    return [{
+      team_order_id: order.id,
+      player_id: l.playerId,
+      player_name: l.playerName,
+      catalog_item_id: l.itemId,
+      variant_id: stillOffered ? l.variantId : null,
+      jersey_number: item.personalizable ? l.number : null,
+      name_on_back: item.personalizable ? l.nameOnBack : null,
+      quantity: l.quantity,
+      notes: l.notes,
+      unit_price: 0, // replaced by the database with today's club price
+    }];
+  });
+  if (rows.length) {
+    const { error: lErr } = await supabase.from("team_order_lines").insert(rows);
+    if (lErr) {
+      await supabase.from("team_orders").delete().eq("id", order.id);
+      return { ok: false, error: "Could not copy the order" };
+    }
+  }
+  return { ok: true, data: { id: order.id, skipped } };
+}
