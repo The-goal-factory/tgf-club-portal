@@ -1,0 +1,12 @@
+/**
+ * Team photo shown on a club's dashboards, by club slug. Clubs without their own photo use the
+ * TGF default (Santa Cruz FC in TGF kits). Add a file under public/clubs/photos and a line here.
+ */
+const PHOTOS: Record<string, { src: string; position: string }> = {
+  "inter-detroit": { src: "/clubs/photos/inter-detroit.jpg", position: "50% 40%" },
+};
+const DEFAULT = { src: "/brand/login-photo.jpg", position: "35% 30%" };
+
+export function clubPhoto(slug: string | null | undefined) {
+  return (slug && PHOTOS[slug]) || DEFAULT;
+}

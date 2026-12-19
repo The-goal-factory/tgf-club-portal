@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { OrderList } from "@/components/OrderList";
 import { requireRole } from "@/modules/auth/session";
-import { getTeam, listPlayers } from "@/modules/clubs/queries";
+import { getClub, getTeam, listPlayers } from "@/modules/clubs/queries";
+import { clubPhoto } from "@/modules/clubs/photos";
 import { listOrders } from "@/modules/orders/queries";
 import { catalogPreview, orderExtras } from "@/modules/orders/cards";
 import { orderTracking, shortDate } from "@/modules/orders/tracking";
@@ -24,10 +25,12 @@ export default async function CoachDashboard() {
     listOrders({ teamId: session.teamId }),
     listAwaitingPayment({ teamId: session.teamId }),
   ]);
-  const [extras, catalog] = await Promise.all([
+  const [extras, catalog, club] = await Promise.all([
     orderExtras(orders.slice(0, 5).map((o) => o.id)),
     team ? catalogPreview(team.club_id) : Promise.resolve({ count: 0, images: [] as string[] }),
+    team ? getClub(team.club_id) : Promise.resolve(null),
   ]);
+  const photo = clubPhoto(club?.slug);
 
   const needsFix = orders.find((o) => o.status === "changes_requested");
   const purchased = orders.filter((o) => COUNTED_STATUSES.includes(o.status)).reduce((s, o) => s + Number(o.total ?? 0), 0);
@@ -95,7 +98,7 @@ export default async function CoachDashboard() {
           </div>
           <div className="photo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/login-photo.jpg" alt="Players in TGF kits" />
+            <img src={photo.src} alt={`${club?.name ?? "Team"} in TGF kits`} style={{ objectPosition: photo.position }} />
           </div>
         </section>
       )}
