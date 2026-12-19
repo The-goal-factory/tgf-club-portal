@@ -19,6 +19,7 @@ const OK_MESSAGES: Record<string, string> = {
   order_deleted: "Draft deleted.",
   status_confirmed: "Order approved. Export it for the factory when you're ready.",
   status_payment_pending: "Order approved and payment link sent. The club sees a Pay now button.",
+  reordered: "New draft copied from your earlier order at today's prices. Check the sizes (players grow!) and send it.",
   payment_done: "Payment received. The order is confirmed and production has started.",
   status_changes_requested: "Sent back to the coach with your comment.",
   status_rejected: "Order rejected. The coach sees your reason.",
@@ -51,6 +52,13 @@ export function Notice({ ok, error, count }: { ok?: string; error?: string; coun
     return (
       <p className="card" role="status">
         {count} {count === "1" ? "player" : "players"} imported.
+      </p>
+    );
+  }
+  if (ok === "reordered" && count) {
+    return (
+      <p className="card" role="status">
+        {OK_MESSAGES.reordered} {count} {count === "1" ? "line was" : "lines were"} left out (players no longer on the roster or products no longer offered).
       </p>
     );
   }
