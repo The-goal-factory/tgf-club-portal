@@ -4,6 +4,8 @@ import { OrdersTable } from "@/components/OrdersTable";
 import { requireRole } from "@/modules/auth/session";
 import { countPlayers, getClub, getTeam } from "@/modules/clubs/queries";
 import { listOrders } from "@/modules/orders/queries";
+import { COUNTED_STATUSES } from "@/modules/analytics/spend";
+import { money } from "@/components/SpendBars";
 
 export default async function CoachDashboard() {
   const session = await requireRole("coach");
@@ -17,6 +19,7 @@ export default async function CoachDashboard() {
   const club = team ? await getClub(team.club_id) : null;
   const pending = orders.filter((o) => ["submitted", "changes_requested", "payment_pending"].includes(o.status)).length;
   const needsFix = orders.find((o) => o.status === "changes_requested");
+  const purchased = orders.filter((o) => COUNTED_STATUSES.includes(o.status)).reduce((s, o) => s + Number(o.total ?? 0), 0);
 
   return (
     <>
@@ -39,6 +42,7 @@ export default async function CoachDashboard() {
         <div className="card stat"><div className="n">{players}</div><span className="muted">Players</span></div>
         <div className="card stat"><div className="n">{orders.length}</div><span className="muted">Orders</span></div>
         <div className="card stat"><div className="n">{pending}</div><span className="muted">Pending</span></div>
+        <div className="card stat"><div className="n">{money(purchased)}</div><span className="muted">Team purchases (count toward club cashback)</span></div>
       </div>
 
       <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>

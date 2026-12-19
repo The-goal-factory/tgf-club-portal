@@ -34,6 +34,7 @@ const OK_MESSAGES: Record<string, string> = {
   tracking_saved: "Production tracking updated. The club sees it right away.",
   image_saved: "Product image saved.",
   image_removed: "Product image removed.",
+  cashback_saved: "Cashback rate saved. Earned amounts are recalculated right away.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 

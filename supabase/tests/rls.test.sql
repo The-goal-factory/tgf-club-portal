@@ -379,4 +379,22 @@ insert into storage.objects (bucket_id, name) values ('product-images', '4444444
 select from tests.ok((select count(*) from storage.objects where bucket_id = 'product-images') = 1, 'TGF uploads a product image');
 reset role;
 
+-- Cashback: only TGF sets a club's rate; members can read it -------------------------
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.ok((select cashback_percent = 0 from public.clubs where id = '11111111-0000-0000-0000-000000000001'),
+                     'club A admin reads its own cashback rate');
+select from tests.no_rows($$update public.clubs set cashback_percent = 40 where id = '11111111-0000-0000-0000-000000000001'$$,
+                          'club A admin cannot change its cashback rate');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.no_rows($$update public.clubs set cashback_percent = 40 where id = '11111111-0000-0000-0000-000000000001'$$,
+                          'coach A cannot change the cashback rate');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+update public.clubs set cashback_percent = 5 where id = '11111111-0000-0000-0000-000000000001';
+select from tests.ok((select cashback_percent = 5 from public.clubs where id = '11111111-0000-0000-0000-000000000001'),
+                     'TGF sets a club cashback rate');
+select from tests.denied($$update public.clubs set cashback_percent = 80 where id = '11111111-0000-0000-0000-000000000001'$$,
+                         'cashback rate is capped at 50%');
+reset role;
+
 \echo 'All RLS tests passed'
