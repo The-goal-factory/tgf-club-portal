@@ -223,7 +223,7 @@ export default async function AdminOrderPage({
                   <td>{l.nameOnBack ?? ""}</td>
                   <td>{l.number ?? ""}</td>
                   <td>{l.product}{l.version ? ` (${VERSION[l.version]})` : ""}</td>
-                  <td>{l.size ?? <span style={{ color: "var(--bad)" }}>No size</span>}</td>
+                  <td>{l.size ?? <span style={{ color: "var(--err)" }}>No size</span>}</td>
                   <td className="r">{l.quantity}</td>
                   <td className="r">{money(l.unitPrice + l.fee)}</td>
                   <td>{l.notes ?? ""}</td>
