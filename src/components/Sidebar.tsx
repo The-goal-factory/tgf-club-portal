@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { Role } from "@/modules/auth/session";
 import { signOut } from "@/app/login/actions";
 import { ClubCrest } from "@/components/ClubCrest";
@@ -48,10 +49,14 @@ const ROLE_LABEL: Record<Role, string> = { coach: "Coach", club_admin: "Club adm
 export function Sidebar({ role, name, club }: { role: Role; name: string; club?: SidebarClub | null }) {
   const path = usePathname();
   const items = NAV[role];
+  // Highlight the clicked item right away, before the next screen finishes loading.
+  const [pending, setPending] = useState<string | null>(null);
+  useEffect(() => setPending(null), [path]);
   // Longest matching prefix wins, so "/coach/orders" does not also light up "/coach".
   const current = items
     .filter((i) => path === i.href || path.startsWith(i.href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const active = pending ?? current;
   const clubLine = club ? [club.teamName ?? (role === "club_admin" ? "All teams" : null), club.seasonName ? `Season ${club.seasonName}` : null].filter(Boolean).join(" · ") : "";
 
   return (
@@ -73,7 +78,7 @@ export function Sidebar({ role, name, club }: { role: Role; name: string; club?:
         )}
         <nav aria-label="Main">
           {items.map((i) => (
-            <Link key={i.href} href={i.href} aria-current={current === i.href ? "page" : undefined}>
+            <Link key={i.href} href={i.href} aria-current={active === i.href ? "page" : undefined} onClick={() => i.href !== current && setPending(i.href)}>
               <Icon name={i.icon} />
               {i.label}
             </Link>
@@ -107,7 +112,7 @@ export function Sidebar({ role, name, club }: { role: Role; name: string; club?:
 
       <nav className="tabbar" aria-label="Main (mobile)">
         {items.map((i) => (
-          <Link key={i.href} href={i.href} aria-current={current === i.href ? "page" : undefined}>
+          <Link key={i.href} href={i.href} aria-current={active === i.href ? "page" : undefined} onClick={() => i.href !== current && setPending(i.href)}>
             <Icon name={i.icon} />
             {i.short}
           </Link>
