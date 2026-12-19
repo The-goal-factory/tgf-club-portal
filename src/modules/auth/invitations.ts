@@ -74,9 +74,15 @@ export async function sendInvitation(inviter: SessionContext, raw: unknown): Pro
   if (invErr || !invitation) return { ok: false, error: "Could not save the invitation" };
 
   // Someone who already has an account just gets the new access, without another email.
-  const { data: existing } = await db.from("profiles").select("id").ilike("email", input.email).maybeSingle();
+  const { data: existing } = await db.from("profiles").select("id, full_name").ilike("email", input.email).maybeSingle();
   let userId = existing?.id as string | undefined;
   let status: "sent" | "access_added" = "access_added";
+  if (existing) {
+    // The account already works, so the invitation is accepted right away. Keep the name given
+    // here when the account was created without one (e.g. from the Supabase dashboard).
+    await db.from("invitations").update({ accepted_at: new Date().toISOString() }).eq("id", invitation.id);
+    if (!existing.full_name) await db.from("profiles").update({ full_name: input.fullName }).eq("id", existing.id);
+  }
 
   if (!userId) {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
