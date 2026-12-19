@@ -5,6 +5,8 @@ import { requireRole } from "@/modules/auth/session";
 import {
   addItemToOrder,
   createDraftOrder,
+  createQuickOrder,
+  saveQuickOrder,
   deleteDraft,
   removeItemFromOrder,
   saveOrderGrid,
@@ -103,4 +105,44 @@ export async function deleteDraftAction(formData: FormData) {
   const result = await deleteDraft(orderId, teamId);
   if (!result.ok) back(orderId, result, "");
   redirect("/coach/orders?ok=order_deleted");
+}
+
+// ---- Quick orders (quantities per size, no roster) --------------------------------------
+
+function readQuick(f: FormData) {
+  const quantities: Record<string, string> = {};
+  for (const [key, value] of f.entries()) {
+    if (key.startsWith("q:")) quantities[key.slice(2)] = String(value);
+  }
+  return {
+    title: str(f, "title"),
+    requestedDeliveryDate: str(f, "requestedDeliveryDate"),
+    notes: str(f, "notes"),
+    quantities,
+  };
+}
+
+export async function createQuickOrderAction(formData: FormData) {
+  const { session, teamId, clubId } = await coach();
+  const result = await createQuickOrder(session, { id: teamId, clubId }, {
+    title: str(formData, "title"),
+    requestedDeliveryDate: str(formData, "requestedDeliveryDate"),
+    notes: str(formData, "notes"),
+  });
+  if (!result.ok) redirect(`/coach/orders/new?type=quick&error=${encodeURIComponent(result.error)}`);
+  redirect(`/coach/orders/${result.data!.id}?ok=quick_created`);
+}
+
+export async function saveQuickAction(formData: FormData) {
+  const { teamId } = await coach();
+  const orderId = str(formData, "orderId");
+  back(orderId, await saveQuickOrder(orderId, teamId, readQuick(formData)), "order_saved");
+}
+
+export async function submitQuickAction(formData: FormData) {
+  const { teamId } = await coach();
+  const orderId = str(formData, "orderId");
+  const saved = await saveQuickOrder(orderId, teamId, readQuick(formData));
+  if (!saved.ok) back(orderId, saved, "");
+  back(orderId, await submitOrder(orderId, teamId), "order_submitted");
 }

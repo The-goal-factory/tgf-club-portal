@@ -57,7 +57,7 @@ const toRow = (p: PlayerInput) => ({
   jersey_number: p.jerseyNumber,
   jersey_size: p.jerseySize,
   shorts_size: p.shortsSize,
-  socks_size: p.socksSize,
+  // Socks are one size: the roster no longer asks for it and existing values are kept.
 });
 
 function firstIssue(e: z.ZodError) {

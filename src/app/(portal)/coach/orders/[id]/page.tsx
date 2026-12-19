@@ -5,6 +5,9 @@ import { StatusPill } from "@/components/StatusPill";
 import { requireRole } from "@/modules/auth/session";
 import { getOrderForm, NAME_ON_BACK_MAX, orderProblems, type FormLine, type OrderForm } from "@/modules/orders/form";
 import { STATUS_LABEL } from "@/modules/orders/status";
+import { orderTracking } from "@/modules/orders/tracking";
+import { OrderTimeline } from "@/components/OrderTimeline";
+import { QuickOrder } from "./QuickOrder";
 import { addItemAction, deleteDraftAction, removeItemAction, saveOrderAction, submitOrderAction } from "../actions";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -60,6 +63,13 @@ export default async function OrderPage({
   const personalLine = (playerId: string) =>
     form.lines.find((l) => l.playerId === playerId && columns.find((c) => c.id === l.itemId)?.personalizable);
   const problems = orderProblems(form);
+  const tracking = orderTracking({
+    status: order.status,
+    approved_at: order.approvedAt,
+    production_stage: order.productionStage,
+    production_stage_at: order.productionStageAt,
+    estimated_delivery_date: order.estimatedDeliveryDate,
+  });
   const rows = summary(form);
   const sizeName = new Map(form.items.flatMap((i) => i.sizes.map((s) => [s.variantId, s.size] as const)));
 
@@ -86,7 +96,11 @@ export default async function OrderPage({
         <p className="alert" role="alert"><b>Rejected:</b> {order.tgfComment}</p>
       )}
 
-      {editable ? (
+      {tracking && <OrderTimeline tracking={tracking} trackingNumber={order.trackingNumber} />}
+
+      {order.orderType === "quick" ? (
+        <QuickOrder form={form} problems={problems} />
+      ) : editable ? (
         <form action={saveOrderAction} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <input type="hidden" name="orderId" value={order.id} />
 

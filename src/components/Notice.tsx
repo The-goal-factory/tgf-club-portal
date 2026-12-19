@@ -28,6 +28,12 @@ const OK_MESSAGES: Record<string, string> = {
   admin_sent: "Invitation sent. They become a TGF admin when they create their password.",
   admin_added: "That person already had an account and is now a TGF admin.",
   admin_removed: "TGF admin access removed.",
+  logo_saved: "Logo saved. The club sees it on its panel too.",
+  logo_removed: "Logo removed. The crest shows the club initials again.",
+  quick_created: "Quick order started. Enter how many of each size you need, then send it to TGF.",
+  tracking_saved: "Production tracking updated. The club sees it right away.",
+  image_saved: "Product image saved.",
+  image_removed: "Product image removed.",
   member_removed: "Access removed. The person can no longer see this club or team.",
 };
 

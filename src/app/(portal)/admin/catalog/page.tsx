@@ -3,7 +3,7 @@ import { Notice } from "@/components/Notice";
 import { requireRole } from "@/modules/auth/session";
 import { listClubCatalog, SIZE_ORDER, UNIFORM_TYPES, VERSIONS } from "@/modules/catalog/admin";
 import { listClubs, listTeams } from "@/modules/clubs/queries";
-import { addCatalogItemAction, updateCatalogItemAction } from "./actions";
+import { addCatalogItemAction, removeProductImageAction, updateCatalogItemAction, uploadProductImageAction } from "./actions";
 
 const UNIFORM_LABEL: Record<string, string> = { home: "Home", away: "Away", training: "Training", other: "Other" };
 const VERSION_LABEL: Record<string, string> = { player: "Player version", fan: "Fan version" };
@@ -58,6 +58,10 @@ export default async function AdminCatalog({
 
       <section className="card">
         <h2 style={{ marginTop: 0 }}>{club.name} · {items.length} products</h2>
+        <p className="muted" style={{ marginTop: -4, fontSize: 14 }}>
+          <b>Store price</b> is the public price in the club&apos;s Shopify store (what parents pay).{" "}
+          <b>Club price</b> is the partner price this club pays on team orders in the portal.
+        </p>
         {items.length === 0 ? (
           <p className="muted">No products yet. Add the club&apos;s exclusive kit below.</p>
         ) : (
@@ -65,7 +69,7 @@ export default async function AdminCatalog({
             <table>
               <thead>
                 <tr>
-                  <th>Product</th><th>Uniform</th><th>For</th><th>Store price</th><th>Club price</th><th>Sizes</th><th>Status</th><th></th>
+                  <th>Product</th><th>Uniform</th><th>For</th><th title="Public price in the Shopify store">Store price</th><th title="What this club pays on team orders">Club price</th><th>Sizes</th><th>Status</th><th></th>
                 </tr>
               </thead>
               <tbody>
@@ -75,12 +79,22 @@ export default async function AdminCatalog({
                   return (
                     <tr key={i.id}>
                       <td>
+                        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                        {i.product?.image_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={i.product.image_url} alt="" style={{ width: 44, height: 44, objectFit: "contain", background: "#fff", borderRadius: 6, flex: "none" }} />
+                        ) : (
+                          <span style={{ width: 44, height: 44, borderRadius: 6, border: "1px dashed var(--line)", flex: "none" }} aria-hidden />
+                        )}
+                        <div>
                         <b>{i.product?.title}</b>
                         <div className="muted" style={{ fontSize: 12 }}>
                           {i.product?.product_type ?? ""}
                           {i.version ? ` · ${VERSION_LABEL[i.version]}` : ""}
                           {i.personalizable ? " · Name & number" : ""}
                           {i.product?.shopify_product_id ? " · Shopify" : " · Not linked to Shopify yet"}
+                        </div>
+                        </div>
                         </div>
                       </td>
                       <td>{i.uniform_type ? UNIFORM_LABEL[i.uniform_type] : "—"}</td>
@@ -136,6 +150,22 @@ export default async function AdminCatalog({
                             </label>
                             <button className="btn primary" type="submit">Save</button>
                           </form>
+                          <form action={uploadProductImageAction} style={{ display: "grid", gap: 8, marginTop: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                            <input type="hidden" name="clubId" value={club.id} />
+                            <input type="hidden" name="productId" value={i.product?.id ?? ""} />
+                            <label className="field">
+                              Product image (PNG, JPG or WebP, up to 2 MB)
+                              <input className="input" type="file" name="image" accept="image/png,image/jpeg,image/webp" required />
+                            </label>
+                            <button className="btn" type="submit">{i.product?.image_url ? "Replace image" : "Upload image"}</button>
+                          </form>
+                          {i.product?.image_url && (
+                            <form action={removeProductImageAction} style={{ marginTop: 8 }}>
+                              <input type="hidden" name="clubId" value={club.id} />
+                              <input type="hidden" name="productId" value={i.product.id} />
+                              <button className="btn" type="submit">Remove image</button>
+                            </form>
+                          )}
                         </details>
                       </td>
                     </tr>

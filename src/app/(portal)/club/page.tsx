@@ -1,3 +1,4 @@
+import { ClubCrest } from "@/components/ClubCrest";
 import { requireRole } from "@/modules/auth/session";
 import { getClub, listTeams } from "@/modules/clubs/queries";
 import { listOrders } from "@/modules/orders/queries";
@@ -11,7 +12,7 @@ export default async function ClubOverview() {
   return (
     <>
       <section className="card hero">
-        <div className="crest" style={{ background: club?.color ?? "#333" }} aria-hidden>{club?.short_name}</div>
+        <ClubCrest club={club} />
         <div>
           <p className="eyebrow">Club admin · {session.fullName}</p>
           <h1>{club?.name}</h1>

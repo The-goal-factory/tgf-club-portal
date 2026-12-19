@@ -1,3 +1,4 @@
+import { ClubCrest } from "@/components/ClubCrest";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InviteNotice } from "@/components/InviteNotice";
@@ -12,7 +13,9 @@ import {
   createTeamAction,
   removeMemberAction,
   setCurrentSeasonAction,
+  removeLogoAction,
   updateClubAction,
+  uploadLogoAction,
 } from "../actions";
 import { ClubFields } from "../ClubFields";
 
@@ -43,9 +46,7 @@ export default async function AdminClubDetail({
   return (
     <>
       <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-        <div className="crest" style={{ background: club.color ?? "#333" }} aria-hidden>
-          {club.short_name}
-        </div>
+        <ClubCrest club={club} />
         <div>
           <p className="eyebrow">
             <Link href="/admin/clubs">Clubs & Teams</Link> · {club.shopify_tag}
@@ -271,6 +272,30 @@ export default async function AdminClubDetail({
       </section>
 
       {/* Club details ---------------------------------------------------------------- */}
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Logo</h2>
+        <div style={{ display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}>
+          <ClubCrest club={club} size={80} />
+          <form action={uploadLogoAction} style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+            <input type="hidden" name="clubId" value={club.id} />
+            <label className="field">
+              PNG, JPG or WebP, up to 1 MB (square works best)
+              <input className="input" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required />
+            </label>
+            <button className="btn primary" type="submit">{club.logo_url ? "Replace logo" : "Upload logo"}</button>
+          </form>
+          {club.logo_url && (
+            <form action={removeLogoAction}>
+              <input type="hidden" name="clubId" value={club.id} />
+              <button className="btn" type="submit">Remove</button>
+            </form>
+          )}
+        </div>
+        <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
+          Shown on this page, on the club admin and coach panels. Without a logo the crest shows the club initials.
+        </p>
+      </section>
+
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Club details</h2>
         <form action={updateClubAction}>
