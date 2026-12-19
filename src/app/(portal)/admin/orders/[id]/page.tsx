@@ -8,6 +8,7 @@ import { STATUS_LABEL, TGF_TRANSITIONS, type OrderStatus } from "@/modules/order
 import { moveOrderAction, setTrackingAction } from "../actions";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { orderTracking, PRODUCTION_STAGES } from "@/modules/orders/tracking";
+import { getPayment } from "@/modules/payments/demo";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (d: string | null) =>
@@ -15,15 +16,16 @@ const day = (d: string | null) =>
 const when = (d: string) =>
   new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 
-/** Button text for each move TGF can make. Payment through Shopify (payment_pending) waits for the Shopify app. */
+/** Button text for each move TGF can make. */
 const MOVE_LABEL: Partial<Record<OrderStatus, string>> = {
+  payment_pending: "Approve & send payment link",
   confirmed: "Approve order",
   in_production: "Start production",
   quality_control: "Move to quality control",
   shipped: "Mark as shipped",
   delivered: "Mark as delivered",
 };
-const HIDDEN_MOVES: OrderStatus[] = ["payment_pending"];
+const HIDDEN_MOVES: OrderStatus[] = [];
 
 export default async function AdminOrderPage({
   params,
@@ -34,7 +36,7 @@ export default async function AdminOrderPage({
 }) {
   await requireRole("tgf_admin");
   const [{ id }, { ok, error }] = await Promise.all([params, searchParams]);
-  const order = await getReviewOrder(id);
+  const [order, payment] = await Promise.all([getReviewOrder(id), getPayment(id)]);
   if (!order) notFound();
 
   const moves = (TGF_TRANSITIONS[order.status] ?? []).filter((m) => !HIDDEN_MOVES.includes(m));
@@ -93,6 +95,20 @@ export default async function AdminOrderPage({
         {order.tgfComment && <div><b>Last TGF comment:</b> {order.tgfComment}</div>}
       </section>
 
+      {payment?.invoiceUrl && (
+        <section className="card" style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+          <div>
+            <p className="eyebrow" style={{ margin: 0 }}>Payment</p>
+            {payment.paidAt ? (
+              <div><b>Paid</b> · {money(payment.amountPaid ?? order.total)} on {day(payment.paidAt)}</div>
+            ) : (
+              <div><b>Payment link sent</b> {payment.invoiceSentAt ? `on ${day(payment.invoiceSentAt)}` : ""} · waiting for the club to pay {money(order.total)}</div>
+            )}
+          </div>
+          <a className="btn" href={payment.invoiceUrl} target="_blank" rel="noreferrer">Open payment link</a>
+        </section>
+      )}
+
       {missing > 0 && <p className="alert">{missing} lines have no size. Ask the coach for changes before approving.</p>}
 
       {(forward.length > 0 || canSendBack || canReject) && (
@@ -110,14 +126,17 @@ export default async function AdminOrderPage({
                       <input className="input" name="tracking" maxLength={100} />
                     </label>
                   )}
-                  <button className="btn primary" type="submit">{MOVE_LABEL[m]}</button>
+                  <button className={m === "confirmed" && order.status === "submitted" ? "btn" : "btn primary"} type="submit">
+                    {order.status === "payment_pending" && m === "confirmed" ? "Mark as paid (paid outside the portal)" : MOVE_LABEL[m]}
+                  </button>
                 </form>
               ))}
             </div>
           )}
           {order.status === "submitted" && (
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Approving locks the order. Invoice the club as you do today; Shopify invoicing is connected later.
+              <b>Approve &amp; send payment link</b>: the club sees a &ldquo;Pay now&rdquo; button and production starts when it pays.
+              {" "}<b>Approve order</b>: skip online payment (already paid or invoiced another way). Until Shopify is connected the link opens a test checkout.
             </p>
           )}
           {(canSendBack || canReject) && (

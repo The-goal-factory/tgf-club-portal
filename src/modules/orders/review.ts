@@ -229,12 +229,28 @@ export async function moveOrder(userId: string, raw: unknown): Promise<Result> {
     return { ok: false, error: `An order that is ${STATUS_LABEL[from]} can't move to ${STATUS_LABEL[v.to]}` };
   }
 
+  const now = new Date().toISOString();
   const patch: Record<string, unknown> = { status: v.to };
   if (v.to === "changes_requested" || v.to === "rejected") patch.tgf_comment = v.comment;
   if (v.to === "confirmed" || v.to === "payment_pending") {
-    patch.approved_at = new Date().toISOString();
+    patch.approved_at = now;
     patch.approved_by = userId;
     patch.tgf_comment = null;
+  }
+  if (v.to === "payment_pending") {
+    // Payment link for the club. Until Shopify invoicing is connected it opens the portal's test checkout.
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+    patch.invoice_url = `${siteUrl}/pay/${v.orderId}`;
+    patch.invoice_sent_at = now;
+    patch.payment_status = "pending";
+    patch.payment_method = "payment_link";
+  }
+  if (from === "payment_pending" && v.to === "confirmed") {
+    // TGF marks it paid by hand (paid outside the portal).
+    const { data: t } = await supabase.from("team_orders").select("total").eq("id", v.orderId).maybeSingle();
+    patch.payment_status = "paid";
+    patch.paid_at = now;
+    patch.amount_paid = Number(t?.total ?? 0);
   }
   if (v.to === "shipped" && v.tracking) patch.tracking_number = v.tracking;
 

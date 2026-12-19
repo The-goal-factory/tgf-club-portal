@@ -4,6 +4,7 @@ import { getClub, listTeams } from "@/modules/clubs/queries";
 import { listOrders } from "@/modules/orders/queries";
 import { getClubSpend } from "@/modules/analytics/spend";
 import { SpendBars, money } from "@/components/SpendBars";
+import { listAwaitingPayment } from "@/modules/payments/demo";
 
 export default async function ClubOverview() {
   const session = await requireRole("club_admin");
@@ -14,6 +15,7 @@ export default async function ClubOverview() {
     listOrders({ clubId }),
     getClubSpend({ clubId }),
   ]);
+  const toPay = await listAwaitingPayment({ clubId });
   const spend = spendRows[0];
   const open = orders.filter((o) => !["delivered", "rejected"].includes(o.status)).length;
 
@@ -26,6 +28,12 @@ export default async function ClubOverview() {
           <h1>{club?.name}</h1>
         </div>
       </section>
+      {toPay.map((o) => (
+        <div key={o.id} className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", borderColor: "var(--gold)" }}>
+          <span><b>TGF-{o.order_number} · {o.title}</b> is approved and waiting for payment ({money(Number(o.total))}).</span>
+          {o.invoice_url && <a className="btn primary" href={o.invoice_url}>Pay now</a>}
+        </div>
+      ))}
       <div className="grid">
         <div className="card stat"><div className="n">{teams.length}</div><span className="muted">Teams</span></div>
         <div className="card stat"><div className="n">{open}</div><span className="muted">Open orders</span></div>

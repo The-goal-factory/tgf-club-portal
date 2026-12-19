@@ -13,6 +13,8 @@ const SERVICE_ROLE_ALLOWED = [
   "src/lib/supabase/admin.ts",
   "src/modules/shopify/webhooks.ts",
   "src/modules/auth/invitations.ts",
+  // Test checkout: records a payment the way the Shopify "order paid" webhook will (PAYMENTS_MODE=shopify turns it off).
+  "src/modules/payments/demo.ts",
   "src/app/api/webhooks/",
   "src/app/api/cron/",
 ];
