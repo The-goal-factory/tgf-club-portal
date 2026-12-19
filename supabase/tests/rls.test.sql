@@ -426,4 +426,19 @@ select from tests.ok((select status = 'confirmed' and payment_status = 'paid' fr
                      'paying the link confirms the order');
 reset role;
 
+-- Deactivated products stay visible on the orders that hold them --------------------------
+select from tests.ok(true, 'setup');
+update public.club_catalog_items set active = false
+ where id = (select catalog_item_id from public.team_order_lines where team_order_id = '77777777-0000-0000-0000-0000000000d1' limit 1);
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.ok((select count(*) from public.club_catalog_items i
+                       where not i.active
+                         and exists (select 1 from public.team_order_lines l where l.catalog_item_id = i.id and l.team_order_id = '77777777-0000-0000-0000-0000000000d1')) = 1,
+                     'coach A still sees a deactivated product that is on its order');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000004', false);
+select from tests.ok((select count(*) from public.club_catalog_items where not active) = 0,
+                     'coach B does not see deactivated products of another club');
+reset role;
+
 \echo 'All RLS tests passed'
