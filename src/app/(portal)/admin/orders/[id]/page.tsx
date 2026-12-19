@@ -87,7 +87,7 @@ export default async function AdminOrderPage({
 
       <section className="card" style={{ display: "grid", gap: 6 }}>
         <div><b>Coach:</b> {[order.coachName, order.coachEmail].filter(Boolean).join(" · ") || "—"}</div>
-        <div><b>Season:</b> {order.season ?? "—"} · <b>Submitted:</b> {day(order.submittedAt)} · <b>Needed by:</b> {day(order.requestedDeliveryDate)}</div>
+        <div><b>Season:</b> {order.season ?? "—"} · <b>Submitted:</b> {day(order.submittedAt)}</div>
         {order.approvedAt && <div><b>Approved:</b> {day(order.approvedAt)}</div>}
         {order.trackingNumber && <div><b>Tracking:</b> {order.trackingNumber}</div>}
         {order.notes && <div><b>Coach notes:</b> {order.notes}</div>}

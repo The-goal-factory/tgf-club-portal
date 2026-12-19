@@ -33,10 +33,6 @@ export function QuickOrder({ form, problems }: { form: OrderForm; problems: stri
               Order name
               <input className="input" name="title" required minLength={3} maxLength={80} defaultValue={order.title} />
             </label>
-            <label className="field">
-              Needed by (optional)
-              <input className="input" name="requestedDeliveryDate" type="date" defaultValue={order.requestedDeliveryDate ?? ""} />
-            </label>
           </div>
           <label className="field">
             Notes for The Goal Factory (optional)
