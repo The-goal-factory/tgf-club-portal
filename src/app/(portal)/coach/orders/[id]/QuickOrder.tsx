@@ -58,7 +58,7 @@ export function QuickOrder({ form, problems }: { form: OrderForm; problems: stri
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={i.imageUrl} alt="" className="thumb" />
                 ) : (
-                  <div className="thumb" style={{ background: "var(--surface)", border: "1px solid var(--line)" }} />
+                  <div className="thumb" style={{ background: "#fff", border: "1px solid var(--line)" }} />
                 )}
                 <div>
                   <b>{i.title}</b> <span className="muted">· {money(i.price)} each{t.pieces ? ` · ${t.pieces} pcs · ${money(t.subtotal)}` : ""}</span>

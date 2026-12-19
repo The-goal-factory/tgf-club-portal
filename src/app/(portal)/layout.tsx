@@ -20,17 +20,23 @@ export default async function PortalLayout({ children }: { children: React.React
       .eq("id", session.clubId)
       .maybeSingle();
     let teamName: string | null = null;
+    let seasonName: string | null = null;
     if (session.role === "coach" && session.teamId) {
-      const { data: team } = await supabase.from("teams").select("name").eq("id", session.teamId).maybeSingle();
-      teamName = team?.name ?? null;
+      const { data: team } = await supabase.from("teams").select("name, season:seasons(name)").eq("id", session.teamId).maybeSingle();
+      const t = team as unknown as { name: string; season: { name: string } | null } | null;
+      teamName = t?.name ?? null;
+      seasonName = t?.season?.name ?? null;
+    } else {
+      const { data: season } = await supabase.from("seasons").select("name").eq("club_id", session.clubId).eq("is_current", true).maybeSingle();
+      seasonName = season?.name ?? null;
     }
-    if (data) club = { ...data, teamName };
+    if (data) club = { ...data, teamName, seasonName };
   }
 
   return (
     <div className="app">
       <Sidebar role={session.role} name={session.fullName} club={club} />
-      <main className="main">{children}</main>
+      <main className="main"><div className="wrap">{children}</div></main>
     </div>
   );
 }
