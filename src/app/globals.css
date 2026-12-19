@@ -107,7 +107,7 @@ td.r, th.r { text-align: right; }
 
 /* login */
 .login { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-.login .art { background: #000; color: #ede7da; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 30px; }
+.login .art { background: linear-gradient(180deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.35) 35%, rgba(0,0,0,.45) 60%, rgba(0,0,0,.88) 100%), url("/brand/login-photo.jpg") center 30% / cover no-repeat, #000; color: #ede7da; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 30px; }
 .login .art h1 { font-size: clamp(36px, 4.6vw, 60px); color: #fff; max-width: 13ch; }
 .login .form { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 40px 24px; max-width: 440px; width: 100%; margin-inline: auto; }
 
