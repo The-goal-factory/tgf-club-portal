@@ -1,4 +1,5 @@
 import { signIn } from "./actions";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const ERRORS: Record<string, string> = {
   invalid: "Enter a valid email and a password of at least 8 characters.",
@@ -17,10 +18,7 @@ export default async function LoginPage({
   return (
     <div className="login">
       <section className="art">
-        <div className="brand">
-          <b>THE GOAL FACTORY</b>
-          <span>Club Management Portal</span>
-        </div>
+        <BrandLogo width={240} caption="Club Management Portal" />
         <div>
           <p className="eyebrow" style={{ color: "var(--gold)" }}>Built to win</p>
           <h1>
