@@ -9,6 +9,7 @@ import { listCoaches } from "@/modules/clubs/members";
 import { listOrders } from "@/modules/orders/queries";
 import { orderProgress } from "@/modules/orders/progress";
 import { getClubSpend } from "@/modules/analytics/spend";
+import { clubPhoto } from "@/modules/clubs/photos";
 import { listAwaitingPayment } from "@/modules/payments/demo";
 
 const CLOSED = ["delivered", "rejected"];
@@ -27,6 +28,7 @@ export default async function ClubOverview() {
   ]);
   const players = await countPlayersByTeam(teams.map((t) => t.id));
   const spend = spendRows[0];
+  const photo = clubPhoto(club?.slug);
   const open = orders.filter((o) => !CLOSED.includes(o.status)).length;
 
   const moving = orders
@@ -40,11 +42,19 @@ export default async function ClubOverview() {
 
   return (
     <>
-      <header className="row" style={{ gap: 24, flexWrap: "wrap" }}>
-        <ClubCrest club={club} size={88} />
-        <div>
-          <p className="eb">Club overview · Season {spend?.season?.name ?? "—"}</p>
-          <h1 className="h" style={{ fontSize: 56, marginTop: 10 }}>{club?.name}</h1>
+      <header className="card card--dark hero-order">
+        <div className="body" style={{ justifyContent: "center" }}>
+          <div className="row" style={{ gap: 24, flexWrap: "wrap" }}>
+            <ClubCrest club={club} size={88} />
+            <div>
+              <p className="eb" style={{ color: "var(--side-muted)" }}>Club overview · Season {spend?.season?.name ?? "—"}</p>
+              <h1 className="h" style={{ fontSize: 56, marginTop: 10, color: "#fff" }}>{club?.name}</h1>
+            </div>
+          </div>
+        </div>
+        <div className="photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.src} alt={`${club?.name ?? "Club"} in TGF kits`} style={{ objectPosition: photo.position }} />
         </div>
       </header>
 
