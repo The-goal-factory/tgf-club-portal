@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { StatusPill } from "@/components/StatusPill";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { getOrderForm, NAME_ON_BACK_MAX, orderProblems, type FormLine, type OrderForm } from "@/modules/orders/form";
 import { STATUS_LABEL } from "@/modules/orders/status";
 import { orderTracking } from "@/modules/orders/tracking";
@@ -24,10 +24,10 @@ export default async function OrderPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ ok?: string; error?: string; count?: string }>;
 }) {
-  const session = await requireRole("coach");
-  if (!session.teamId) notFound();
   const [{ id }, { ok, error, count }] = await Promise.all([params, searchParams]);
-  const [form, payment] = await Promise.all([getOrderForm(id, session.teamId), getPayment(id)]);
+  const { teamId } = await requireWorkspace(id);
+  if (!teamId) notFound();
+  const [form, payment] = await Promise.all([getOrderForm(id, teamId), getPayment(id)]);
   if (!form) notFound();
 
   const { order, editable } = form;

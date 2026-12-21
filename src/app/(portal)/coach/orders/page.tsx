@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
 import { OrdersTable } from "@/components/OrdersTable";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { listOrders } from "@/modules/orders/queries";
 
 export default async function CoachOrders({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const session = await requireRole("coach");
+  const { teamId } = await requireWorkspace();
   const { ok } = await searchParams;
-  const orders = session.teamId ? await listOrders({ teamId: session.teamId }) : [];
+  const orders = teamId ? await listOrders({ teamId }) : [];
   return (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>

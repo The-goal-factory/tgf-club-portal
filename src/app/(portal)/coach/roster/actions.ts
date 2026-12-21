@@ -1,10 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { addPlayer, importPlayers, removePlayer, updatePlayer, type Result } from "@/modules/roster/roster";
 
-/** Coach-only. The team always comes from the session, never from the form. */
+/** The team comes from the session (coach) or the chosen team (club admin), never from the form. */
 
 const MAX_FILE_BYTES = 512 * 1024;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -19,9 +19,9 @@ const playerFields = (f: FormData) => ({
 });
 
 async function coachTeam() {
-  const session = await requireRole("coach");
-  if (!session.teamId) redirect("/coach");
-  return session.teamId;
+  const { teamId } = await requireWorkspace();
+  if (!teamId) redirect("/coach");
+  return teamId;
 }
 
 function back(result: Result, okKey: string): never {

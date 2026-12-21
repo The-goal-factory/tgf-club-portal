@@ -1,5 +1,5 @@
 import { Notice } from "@/components/Notice";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { SIZE_ORDER } from "@/modules/catalog/admin";
 import { getTeam } from "@/modules/clubs/queries";
 import { listPlayers, MAX_IMPORT_ROWS, type Player } from "@/modules/roster/roster";
@@ -45,10 +45,10 @@ export default async function RosterPage({
 }: {
   searchParams: Promise<{ ok?: string; error?: string; count?: string }>;
 }) {
-  const session = await requireRole("coach");
-  if (!session.teamId) return <div className="card">Your account is not assigned to a team yet.</div>;
+  const { teamId } = await requireWorkspace();
+  if (!teamId) return <div className="card">Your account is not assigned to a team yet.</div>;
   const { ok, error, count } = await searchParams;
-  const [team, players] = await Promise.all([getTeam(session.teamId), listPlayers(session.teamId)]);
+  const [team, players] = await Promise.all([getTeam(teamId), listPlayers(teamId)]);
   const missingSizes = players.filter((p) => !p.jersey_size || !p.shorts_size).length;
 
   return (
