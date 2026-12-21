@@ -1,7 +1,8 @@
 // Static security rules for the repo. Runs in CI (see .github/workflows/ci.yml).
 // 1. The service-role key / admin client may only be used by invitations, webhooks and the webhook cron.
 // 2. No shared Next.js cache (unstable_cache, revalidateTag, "use cache") — data here depends on the user and RLS.
-// 3. Every file with server actions ("use server") must check the role on the server (requireRole / getSession),
+// 3. Every file with server actions ("use server") must check the role on the server (requireRole / getSession /
+//    requireWorkspace, which calls requireRole),
 //    except the explicit allowlist (login and password pages, which run before a role exists).
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -41,8 +42,8 @@ for (const abs of walk(SRC)) {
     errors.push(`${file}: shared Next.js cache is not allowed for user/RLS-dependent data`);
   }
   if (/["']use server["']/.test(code) && !allowed(file, SERVER_ACTION_WITHOUT_ROLE_ALLOWED)) {
-    if (!/\brequireRole\(|\bgetSession\(/.test(code)) {
-      errors.push(`${file}: server action without a server-side role check (requireRole/getSession)`);
+    if (!/\brequireRole\(|\bgetSession\(|\brequireWorkspace\(/.test(code)) {
+      errors.push(`${file}: server action without a server-side role check (requireRole/getSession/requireWorkspace)`);
     }
   }
 }
