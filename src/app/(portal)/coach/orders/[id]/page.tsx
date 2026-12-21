@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { notFound } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { StatusPill } from "@/components/StatusPill";
@@ -132,22 +133,30 @@ export default async function OrderPage({
                     {personalized && <th>#</th>}
                     {personalized && <th>Name on back</th>}
                     {columns.map((c) => (
-                      <th key={c.id} style={{ minWidth: 120 }}>
-                        {c.title}
-                        <div className="muted" style={{ fontWeight: 400, fontSize: 12 }}>
-                          {money(c.price)}
-                          {c.version ? ` · ${VERSION_LABEL[c.version]}` : ""}{" "}
+                      <th key={c.id} className="colhead">
+                        <div className="colhead__top">
+                          {c.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={c.imageUrl} alt="" className="colhead__img" />
+                          ) : (
+                            <span className="colhead__img colhead__img--empty"><Icon name="shirt" /></span>
+                          )}
                           <button
-                            className="btn"
+                            className="colhead__remove"
                             type="submit"
                             formAction={removeItemAction}
                             name="removeItemId"
                             value={c.id}
-                            style={{ padding: "1px 6px", fontSize: 11 }}
                             title={`Remove ${c.title} from this order`}
+                            aria-label={`Remove ${c.title} from this order`}
                           >
-                            Remove
+                            <Icon name="x" />
                           </button>
+                        </div>
+                        <div className="colhead__title">{c.title}</div>
+                        <div className="colhead__meta">
+                          {money(c.price)}
+                          {c.version ? ` · ${VERSION_LABEL[c.version]}` : ""}
                         </div>
                       </th>
                     ))}
@@ -270,7 +279,15 @@ export default async function OrderPage({
                   <th>Player</th>
                   {personalized && <th>#</th>}
                   {personalized && <th>Name on back</th>}
-                  {columns.map((c) => <th key={c.id}>{c.title}</th>)}
+                  {columns.map((c) => (
+                    <th key={c.id} className="colhead">
+                      {c.imageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.imageUrl} alt="" className="colhead__img" />
+                      )}
+                      <div className="colhead__title">{c.title}</div>
+                    </th>
+                  ))}
                   <th>Note</th>
                 </tr>
               </thead>
