@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Notice } from "@/components/Notice";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { getTeam } from "@/modules/clubs/queries";
 import { listTeamItems } from "@/modules/orders/form";
 import { listPlayers } from "@/modules/roster/roster";
@@ -10,15 +10,15 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 const VERSION_LABEL: Record<string, string> = { player: "Player version", fan: "Fan version" };
 
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ error?: string; type?: string }> }) {
-  const session = await requireRole("coach");
-  if (!session.teamId || !session.clubId) return <div className="card">Your account is not assigned to a team yet.</div>;
+  const { teamId, clubId } = await requireWorkspace();
+  if (!teamId || !clubId) return <div className="card">Your account is not assigned to a team yet.</div>;
   const { error, type } = await searchParams;
   const quick = type === "quick";
 
   const [team, items, players] = await Promise.all([
-    getTeam(session.teamId),
-    listTeamItems(session.clubId, session.teamId),
-    listPlayers(session.teamId),
+    getTeam(teamId),
+    listTeamItems(clubId, teamId),
+    listPlayers(teamId),
   ]);
 
   // Usual kit preselected: home jersey, shorts and socks.

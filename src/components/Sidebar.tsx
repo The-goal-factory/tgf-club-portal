@@ -30,6 +30,8 @@ const NAV: Record<Role, Item[]> = {
     { href: "/club", label: "Club overview", short: "Home", icon: "home" },
     { href: "/club/teams", label: "Teams", short: "Teams", icon: "shield" },
     { href: "/club/orders", label: "Team orders", short: "Orders", icon: "list" },
+    { href: "/coach/orders/new", label: "New order", short: "New", icon: "plus" },
+    { href: "/coach/roster", label: "Rosters", short: "Rosters", icon: "edit" },
     { href: "/club/coaches", label: "Coaches", short: "Coaches", icon: "users" },
   ],
   tgf_admin: [

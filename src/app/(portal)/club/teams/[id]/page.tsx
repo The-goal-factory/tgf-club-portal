@@ -35,7 +35,12 @@ export default async function ClubTeamPage({ params }: { params: Promise<{ id: s
           <h1 className="h" style={{ fontSize: 56, marginTop: 10 }}>{team.name}</h1>
           <p className="muted" style={{ margin: "10px 0 0" }}>Coach: {names.length ? names.join(", ") : "not assigned yet"}</p>
         </div>
-        <Link href="/club/coaches" className="btn">Invite or change coaches</Link>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {/* Plain links: the switch sets the working team (a cookie), so it must not be prefetched. */}
+          <a href={`/coach/switch?team=${team.id}&next=/coach/roster`} className="btn">Edit roster</a>
+          <a href={`/coach/switch?team=${team.id}&next=/coach/orders/new`} className="btn btn--primary">New order</a>
+          <Link href="/club/coaches" className="btn btn--quiet">Invite or change coaches</Link>
+        </div>
       </header>
 
       <section className="totals">

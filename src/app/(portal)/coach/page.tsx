@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { OrderList } from "@/components/OrderList";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { getClub, getTeam, listPlayers } from "@/modules/clubs/queries";
 import { clubPhoto } from "@/modules/clubs/photos";
 import { listOrders } from "@/modules/orders/queries";
@@ -16,14 +16,14 @@ const SIZE_ORDER = ["YXS", "YS", "YM", "YL", "YXL", "AXS", "AS", "AM", "AL", "AX
 
 /** Coach dashboard (redesign: Main / MobileDashboard). */
 export default async function CoachDashboard() {
-  const session = await requireRole("coach");
-  if (!session.teamId) return <div className="card pad">Your account is not assigned to a team yet.</div>;
+  const { teamId } = await requireWorkspace();
+  if (!teamId) return <div className="card pad">Your account is not assigned to a team yet.</div>;
 
   const [team, players, orders, toPay] = await Promise.all([
-    getTeam(session.teamId),
-    listPlayers(session.teamId),
-    listOrders({ teamId: session.teamId }),
-    listAwaitingPayment({ teamId: session.teamId }),
+    getTeam(teamId),
+    listPlayers(teamId),
+    listOrders({ teamId: teamId }),
+    listAwaitingPayment({ teamId: teamId }),
   ]);
   const [extras, catalog, club] = await Promise.all([
     orderExtras(orders.slice(0, 5).map((o) => o.id)),

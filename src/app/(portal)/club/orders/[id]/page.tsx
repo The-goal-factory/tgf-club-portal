@@ -68,6 +68,11 @@ export default async function ClubOrderPage({
             <span className="chip chip--ok"><Icon name="check" />Paid {money(payment.amountPaid ?? payment.total)} · {shortDay(payment.paidAt)}</span>
           )}
           <StatusPill status={order.status} />
+          {["draft", "changes_requested"].includes(order.status) ? (
+            <Link href={`/coach/orders/${id}`} className="btn btn--primary">Edit order</Link>
+          ) : (
+            <Link href={`/coach/orders/${id}`} className="btn">Coach view</Link>
+          )}
         </div>
       </header>
 

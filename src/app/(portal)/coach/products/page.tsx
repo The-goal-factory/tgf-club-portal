@@ -1,4 +1,4 @@
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import { createClient } from "@/lib/supabase/server";
 
 type Item = {
@@ -9,12 +9,12 @@ type Item = {
 };
 
 export default async function ClubProducts() {
-  const session = await requireRole("coach", "club_admin");
+  const { clubId } = await requireWorkspace();
   const supabase = await createClient();
   const { data } = await supabase
     .from("club_catalog_items")
     .select("id, club_price, product:products(title, product_type, image_url), variants:club_catalog_variants(variant:product_variants(size))")
-    .eq("club_id", session.clubId ?? "")
+    .eq("club_id", clubId)
     .eq("active", true);
   const items = (data ?? []) as unknown as Item[];
 

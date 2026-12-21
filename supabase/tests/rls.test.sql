@@ -125,6 +125,27 @@ select from tests.ok((select count(*) from public.profiles where id = 'aaaaaaaa-
                 'club A admin cannot see club B users');
 select from tests.no_rows($$update public.team_orders set title = 'x' where id = '77777777-0000-0000-0000-00000000000b'$$,
                      'club A admin cannot edit club B order');
+-- Club admins can also work as coach on any team of their own club (roster + orders).
+insert into public.players (id, team_id, first_name, last_name, jersey_number)
+values ('99999999-0000-0000-0000-0000000000a1', '33333333-0000-0000-0000-000000000001', 'Admin', 'Added', 21);
+select from tests.ok((select count(*) from public.players where id = '99999999-0000-0000-0000-0000000000a1') = 1,
+                'club A admin adds a player to a club A team');
+insert into public.team_orders (id, title, club_id, team_id, created_by)
+values ('77777777-0000-0000-0000-0000000000a1', 'Admin order', '11111111-0000-0000-0000-000000000001',
+        '33333333-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000002');
+insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
+select '77777777-0000-0000-0000-0000000000a1', 'Admin Added', item_id, variant_id, 2, 0 from fx;
+select from tests.ok((select count(*) from public.team_order_lines where team_order_id = '77777777-0000-0000-0000-0000000000a1') = 1,
+                'club A admin creates a draft order with lines for a club A team');
+select from tests.denied($$insert into public.players (team_id, first_name, last_name)
+  values ('33333333-0000-0000-0000-000000000004', 'x', 'y')$$, 'club A admin cannot add players to club B');
+select from tests.denied($$insert into public.team_orders (title, club_id, team_id, created_by)
+  values ('hack', '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000004',
+          'aaaaaaaa-0000-0000-0000-000000000002')$$, 'club A admin cannot create an order for club B');
+delete from public.team_orders where id = '77777777-0000-0000-0000-0000000000a1';
+delete from public.players where id = '99999999-0000-0000-0000-0000000000a1';
+select from tests.ok((select count(*) from public.team_orders where id = '77777777-0000-0000-0000-0000000000a1') = 0,
+                'club A admin deletes own draft');
 select from tests.ok((select count(*) from public.individual_orders) = 0, 'club A admin sees no other club parent orders');
 
 -- TGF admin ------------------------------------------------------------------------

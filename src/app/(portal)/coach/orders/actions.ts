@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireRole } from "@/modules/auth/session";
+import { requireWorkspace } from "@/modules/auth/workspace";
 import {
   addItemToOrder,
   createDraftOrder,
@@ -16,14 +16,15 @@ import {
   type Result,
 } from "@/modules/orders/form";
 
-/** Coach-only. The team always comes from the session; the database checks it again (RLS). */
+/** Coaches work on their own team; club admins on any team of their club (see workspace.ts).
+ *  On an existing order the team is the order's own team. The database checks it again (RLS). */
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-async function coach() {
-  const session = await requireRole("coach");
-  if (!session.teamId || !session.clubId) redirect("/coach");
-  return { session, teamId: session.teamId, clubId: session.clubId };
+async function coach(orderId?: string) {
+  const { session, teamId, clubId } = await requireWorkspace(orderId);
+  if (!teamId || !clubId) redirect("/coach");
+  return { session, teamId, clubId };
 }
 
 function back(orderId: string, result: Result<unknown>, okKey: string): never {
@@ -71,38 +72,38 @@ export async function createOrderAction(formData: FormData) {
 }
 
 export async function saveOrderAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   back(orderId, await saveOrderGrid(orderId, teamId, readGrid(formData)), "order_saved");
 }
 
 export async function submitOrderAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   const saved = await saveOrderGrid(orderId, teamId, readGrid(formData));
   if (!saved.ok) back(orderId, saved, "");
   back(orderId, await submitOrder(orderId, teamId), "order_submitted");
 }
 
 export async function addItemAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   const saved = await saveOrderGrid(orderId, teamId, readGrid(formData));
   if (!saved.ok) back(orderId, saved, "");
   back(orderId, await addItemToOrder(orderId, teamId, str(formData, "addItemId")), "item_added");
 }
 
 export async function removeItemAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   const saved = await saveOrderGrid(orderId, teamId, readGrid(formData));
   if (!saved.ok) back(orderId, saved, "");
   back(orderId, await removeItemFromOrder(orderId, teamId, str(formData, "removeItemId")), "item_removed");
 }
 
 export async function deleteDraftAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   const result = await deleteDraft(orderId, teamId);
   if (!result.ok) back(orderId, result, "");
   redirect("/coach/orders?ok=order_deleted");
@@ -135,22 +136,22 @@ export async function createQuickOrderAction(formData: FormData) {
 }
 
 export async function saveQuickAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   back(orderId, await saveQuickOrder(orderId, teamId, readQuick(formData)), "order_saved");
 }
 
 export async function submitQuickAction(formData: FormData) {
-  const { teamId } = await coach();
   const orderId = str(formData, "orderId");
+  const { teamId } = await coach(orderId);
   const saved = await saveQuickOrder(orderId, teamId, readQuick(formData));
   if (!saved.ok) back(orderId, saved, "");
   back(orderId, await submitOrder(orderId, teamId), "order_submitted");
 }
 
 export async function reorderAction(formData: FormData) {
-  const { session, teamId, clubId } = await coach();
   const sourceId = str(formData, "orderId");
+  const { session, teamId, clubId } = await coach(sourceId);
   const result = await createReorder(session, { id: teamId, clubId }, sourceId);
   if (!result.ok) redirect(`/coach/orders/${encodeURIComponent(sourceId)}?error=${encodeURIComponent(result.error)}`);
   const { id, skipped } = result.data!;
