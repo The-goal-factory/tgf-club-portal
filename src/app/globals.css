@@ -353,3 +353,14 @@ tr.row-err td { background: var(--err-bg); }
   .start-card h3 { font-size: 16px; align-self: end; }
   .start-card .desc { font-size: 13px; align-self: start; }
 }
+
+/* Order grid: product column headers with photo and a small remove control */
+th.colhead { min-width: 132px; vertical-align: bottom; }
+.colhead__top { position: relative; width: 64px; margin-bottom: 8px; }
+.colhead__img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+.colhead__img--empty { display: grid; place-items: center; color: var(--muted); background: var(--soft); }
+.colhead__title { font-weight: 600; color: var(--ink); line-height: 1.25; white-space: normal; }
+.colhead__meta { font-weight: 400; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.colhead__remove { position: absolute; top: -7px; right: -9px; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: color .15s, border-color .15s, background .15s; }
+.colhead__remove .ic { width: 12px; height: 12px; }
+.colhead__remove:hover, .colhead__remove:focus-visible { color: #fff; background: var(--err, #B42318); border-color: var(--err, #B42318); }
