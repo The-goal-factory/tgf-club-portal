@@ -8,6 +8,7 @@ import { listOrders } from "@/modules/orders/queries";
 import { catalogPreview, orderExtras } from "@/modules/orders/cards";
 import { orderTracking, shortDate } from "@/modules/orders/tracking";
 import { COUNTED_STATUSES } from "@/modules/analytics/spend";
+import { clubRequiresApproval } from "@/modules/orders/form";
 import { listAwaitingPayment } from "@/modules/payments/demo";
 
 const money = (n: number) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -16,7 +17,7 @@ const SIZE_ORDER = ["YXS", "YS", "YM", "YL", "YXL", "AXS", "AS", "AM", "AL", "AX
 
 /** Coach dashboard (redesign: Main / MobileDashboard). */
 export default async function CoachDashboard() {
-  const { teamId } = await requireWorkspace();
+  const { teamId, isClubAdmin } = await requireWorkspace();
   if (!teamId) return <div className="card pad">Your account is not assigned to a team yet.</div>;
 
   const [team, players, orders, toPay] = await Promise.all([
@@ -33,6 +34,10 @@ export default async function CoachDashboard() {
   const photo = clubPhoto(club?.slug);
 
   const needsFix = orders.find((o) => o.status === "changes_requested");
+  const waitingClub = orders.filter((o) => o.status === "club_review");
+  const showPrices = isClubAdmin; // coaches never see prices or totals
+  // Who pays: the club admin; a coach only in a club that has no club admin yet.
+  const canPay = isClubAdmin || !(team && (await clubRequiresApproval(team.club_id)));
   const purchased = orders.filter((o) => COUNTED_STATUSES.includes(o.status)).reduce((s, o) => s + Number(o.total ?? 0), 0);
 
   // The order to feature: the one in production arriving soonest (else the latest shipped).
@@ -103,16 +108,37 @@ export default async function CoachDashboard() {
         </section>
       )}
 
+      {waitingClub.length > 0 && (
+        <div className="notice">
+          <Icon name="shield" />
+          <div className="grow" style={{ minWidth: 220 }}>
+            <strong>
+              {waitingClub.length === 1
+                ? `TGF-${waitingClub[0].order_number} is waiting for club approval.`
+                : `${waitingClub.length} orders are waiting for club approval.`}
+            </strong>
+            <div style={{ fontSize: 13 }}>
+              {isClubAdmin ? "Review and approve them so they reach The Goal Factory." : "Your club admin reviews them before they go to The Goal Factory."}
+            </div>
+          </div>
+          {isClubAdmin && <Link href="/club/orders?f=approval" className="btn btn--primary">Review</Link>}
+        </div>
+      )}
+
       {toPay.map((o) => (
         <div key={o.id} className="notice">
           <Icon name="card" />
           <div className="grow" style={{ minWidth: 220 }}>
             <strong>{o.title} is approved and ready for payment.</strong>
             <div style={{ fontSize: 13 }}>
-              TGF-{o.order_number} · {money(Number(o.total))} · Production starts as soon as it&apos;s paid.
+              {showPrices
+                ? <>TGF-{o.order_number} · {money(Number(o.total))} · Production starts as soon as it&apos;s paid.</>
+                : canPay
+                  ? <>TGF-{o.order_number} · Production starts as soon as it&apos;s paid.</>
+                  : <>TGF-{o.order_number} · Your club admin handles the payment. Production starts as soon as it&apos;s paid.</>}
             </div>
           </div>
-          {o.invoice_url && <a href={o.invoice_url} className="btn btn--primary">Pay now</a>}
+          {canPay && o.invoice_url && <a href={o.invoice_url} className="btn btn--primary">Pay now</a>}
         </div>
       ))}
 
@@ -120,7 +146,7 @@ export default async function CoachDashboard() {
         <div className="notice">
           <Icon name="alert" />
           <div className="grow" style={{ minWidth: 220 }}>
-            <strong>TGF asked for changes on TGF-{needsFix.order_number}.</strong>
+            <strong>Changes were requested on TGF-{needsFix.order_number}.</strong>
             <div style={{ fontSize: 13 }}>Open it, fix what they asked and send it again.</div>
           </div>
           <Link href={`/coach/orders/${needsFix.id}`} className="btn btn--primary">Open order</Link>
@@ -131,7 +157,11 @@ export default async function CoachDashboard() {
         <div className="card pad stat"><div className="h">{players.length}</div><p>Players on the roster</p></div>
         <div className="card pad stat"><div className="h">{orders.length}</div><p>Orders this season</p></div>
         <div className="card pad stat"><div className="h">{toPay.length}</div><p>Awaiting payment</p></div>
-        <div className="card pad stat"><div className="h">{moneyShort(purchased)}</div><p>Team purchases · counts toward club cashback</p></div>
+        {showPrices ? (
+          <div className="card pad stat"><div className="h">{moneyShort(purchased)}</div><p>Team purchases · counts toward club cashback</p></div>
+        ) : (
+          <div className="card pad stat"><div className="h">{waitingClub.length}</div><p>Waiting for club approval</p></div>
+        )}
       </section>
 
       <section>
@@ -187,7 +217,7 @@ export default async function CoachDashboard() {
             {!catalog.images.length && <Icon name="shirt" />}
             <div className="grow">
               <strong>Club products</strong>
-              <div className="muted" style={{ fontSize: 13 }}>{catalog.count} products at partner prices</div>
+              <div className="muted" style={{ fontSize: 13 }}>{catalog.count} products{showPrices ? " at partner prices" : " for your team"}</div>
             </div>
             <Icon name="arrow" />
           </Link>
@@ -199,7 +229,7 @@ export default async function CoachDashboard() {
           <h2 className="h" style={{ fontSize: 26 }}>Your orders</h2>
           {orders.length > 5 && <Link href="/coach/orders" style={{ fontWeight: 600, fontSize: 14 }}>View all</Link>}
         </div>
-        <OrderList orders={orders.slice(0, 5)} extras={extras} linkBase="/coach/orders" />
+        <OrderList orders={orders.slice(0, 5)} extras={extras} linkBase="/coach/orders" showPrices={showPrices} />
       </section>
 
     </>

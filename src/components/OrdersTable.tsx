@@ -21,11 +21,14 @@ export function OrdersTable({
   orders,
   showClub = false,
   linkBase,
+  showPrices = true,
 }: {
   orders: OrderSummary[];
   showClub?: boolean;
   /** When set, the order number links to `${linkBase}/${id}`. */
   linkBase?: string;
+  /** false for coaches: no totals. */
+  showPrices?: boolean;
 }) {
   if (!orders.length) return <div className="card muted">No orders yet.</div>;
   return (
@@ -39,7 +42,7 @@ export function OrdersTable({
             <th>Name</th>
             <th>Created</th>
             <th>Delivery</th>
-            <th className="r">Total</th>
+            {showPrices && <th className="r">Total</th>}
             <th>Status</th>
           </tr>
         </thead>
@@ -61,7 +64,7 @@ export function OrdersTable({
               </td>
               <td>{date(o.created_at)}</td>
               <td style={{ whiteSpace: "nowrap" }}>{delivery(o)}</td>
-              <td className="r">{money(o.total)}</td>
+              {showPrices && <td className="r">{money(o.total)}</td>}
               <td><StatusPill status={o.status} /></td>
             </tr>
           ))}

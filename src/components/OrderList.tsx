@@ -18,6 +18,7 @@ function nextStep(o: OrderSummary): { top: string; main: string } {
   }
   switch (o.status) {
     case "draft": return { top: "Draft", main: "Not sent yet" };
+    case "club_review": return { top: "Sent to the club", main: "Waiting for approval" };
     case "submitted": return { top: "Sent to TGF", main: "In review" };
     case "changes_requested": return { top: "TGF asked for changes", main: "Fix and resend" };
     case "payment_pending": return { top: "Approved by TGF", main: "Pay to start" };
@@ -31,10 +32,13 @@ export function OrderList({
   orders,
   extras,
   linkBase,
+  showPrices = true,
 }: {
   orders: OrderSummary[];
   extras: Map<string, OrderExtra>;
   linkBase: string;
+  /** false for coaches: no totals. */
+  showPrices?: boolean;
 }) {
   if (!orders.length) {
     return (
@@ -67,7 +71,7 @@ export function OrderList({
               <div className="muted">{step.top}</div>
               <strong>{step.main}</strong>
             </div>
-            <strong className="orow-total">{money(o.total)}</strong>
+            {showPrices && <strong className="orow-total">{money(o.total)}</strong>}
             <span className="orow-chip"><StatusPill status={o.status} /></span>
           </Link>
         );

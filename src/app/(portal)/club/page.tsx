@@ -7,6 +7,7 @@ import { requireRole } from "@/modules/auth/session";
 import { countPlayersByTeam, getClub, listTeams } from "@/modules/clubs/queries";
 import { listCoaches } from "@/modules/clubs/members";
 import { listOrders } from "@/modules/orders/queries";
+import { ApprovalList } from "@/components/ApprovalList";
 import { orderProgress } from "@/modules/orders/progress";
 import { getClubSpend } from "@/modules/analytics/spend";
 import { clubPhoto } from "@/modules/clubs/photos";
@@ -65,6 +66,8 @@ export default async function ClubOverview() {
         <div className="dark"><div className="h">{money(spend?.cashback ?? 0)}</div><p>Cashback earned ({spend?.cashbackPercent ?? 0}%)</p></div>
       </section>
 
+      <ApprovalList orders={orders} />
+
       {toPay.map((o) => (
         <div key={o.id} className="notice">
           <Icon name="card" />
@@ -115,7 +118,7 @@ export default async function ClubOverview() {
                   <span className="mono">TGF-{o.order_number}</span>
                   <span style={{ flex: "1 1 240px", fontWeight: 600 }}>{o.title}</span>
                   {o.status === "changes_requested" ? (
-                    <span style={{ fontSize: 14, color: "var(--err)", fontWeight: 600 }}>Changes requested by The Goal Factory</span>
+                    <span style={{ fontSize: 14, color: "var(--err)", fontWeight: 600 }}>Changes requested · back with the coach</span>
                   ) : (
                     <span className="muted" style={{ fontSize: 14 }}>Draft · not submitted</span>
                   )}

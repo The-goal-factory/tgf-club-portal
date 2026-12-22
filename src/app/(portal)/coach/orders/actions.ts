@@ -82,7 +82,8 @@ export async function submitOrderAction(formData: FormData) {
   const { teamId } = await coach(orderId);
   const saved = await saveOrderGrid(orderId, teamId, readGrid(formData));
   if (!saved.ok) back(orderId, saved, "");
-  back(orderId, await submitOrder(orderId, teamId), "order_submitted");
+  const sent = await submitOrder(orderId, teamId);
+  back(orderId, sent, sent.ok && sent.data === "club_review" ? "order_to_club" : "order_submitted");
 }
 
 export async function addItemAction(formData: FormData) {
@@ -146,7 +147,8 @@ export async function submitQuickAction(formData: FormData) {
   const { teamId } = await coach(orderId);
   const saved = await saveQuickOrder(orderId, teamId, readQuick(formData));
   if (!saved.ok) back(orderId, saved, "");
-  back(orderId, await submitOrder(orderId, teamId), "order_submitted");
+  const sent = await submitOrder(orderId, teamId);
+  back(orderId, sent, sent.ok && sent.data === "club_review" ? "order_to_club" : "order_submitted");
 }
 
 export async function reorderAction(formData: FormData) {

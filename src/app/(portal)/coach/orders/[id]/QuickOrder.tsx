@@ -8,7 +8,18 @@ const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigi
  * Quick order: one row per product, one box per size with how many are needed.
  * Read-only once sent. Prices and totals come from the database.
  */
-export function QuickOrder({ form, problems }: { form: OrderForm; problems: string[] }) {
+export function QuickOrder({
+  form,
+  problems,
+  showPrices = true,
+  toClub = false,
+}: {
+  form: OrderForm;
+  problems: string[];
+  showPrices?: boolean;
+  /** The order goes to the club admin first (coach in a club with a club admin). */
+  toClub?: boolean;
+}) {
   const { order, editable } = form;
   const qty = new Map<string, number>();
   for (const l of form.lines) {
@@ -61,7 +72,14 @@ export function QuickOrder({ form, problems }: { form: OrderForm; problems: stri
                   <div className="thumb" style={{ background: "#fff", border: "1px solid var(--line)" }} />
                 )}
                 <div>
-                  <b>{i.title}</b> <span className="muted">· {money(i.price)} each{t.pieces ? ` · ${t.pieces} pcs · ${money(t.subtotal)}` : ""}</span>
+                  <b>{i.title}</b>{" "}
+                  <span className="muted">
+                    {showPrices
+                      ? `· ${money(i.price)} each${t.pieces ? ` · ${t.pieces} pcs · ${money(t.subtotal)}` : ""}`
+                      : t.pieces
+                        ? `· ${t.pieces} pcs`
+                        : ""}
+                  </span>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                     {i.sizes.map((s) => (
                       <label key={s.variantId} className="field" style={{ width: 74 }}>
@@ -89,7 +107,7 @@ export function QuickOrder({ form, problems }: { form: OrderForm; problems: stri
 
       <section className="card" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         <span><b>{pieces}</b> pieces</span>
-        <span>Total at club prices: <b>{money(order.total)}</b></span>
+        {showPrices && <span>Total at club prices: <b>{money(order.total)}</b></span>}
       </section>
 
       {editable && problems.length > 0 && form.lines.length > 0 && (
@@ -99,11 +117,15 @@ export function QuickOrder({ form, problems }: { form: OrderForm; problems: stri
       {editable && (
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button className="btn" type="submit">Save and update total</button>
-            <button className="btn primary" type="submit" formAction={submitQuickAction}>Send to The Goal Factory</button>
+            <button className="btn" type="submit">{showPrices ? "Save and update total" : "Save"}</button>
+            <button className="btn primary" type="submit" formAction={submitQuickAction}>
+              {toClub ? "Send to club admin for approval" : "Send to The Goal Factory"}
+            </button>
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-            Sending saves your quantities first. The Goal Factory reviews the order and confirms the final amount.
+            {toClub
+              ? "Sending saves your quantities first. Your club admin reviews it before it goes to The Goal Factory."
+              : "Sending saves your quantities first. The Goal Factory reviews the order and confirms the final amount."}
           </p>
         </>
       )}

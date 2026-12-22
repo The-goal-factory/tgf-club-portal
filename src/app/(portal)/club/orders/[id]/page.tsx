@@ -7,7 +7,8 @@ import { StageList, TrackBlock } from "@/components/Progress";
 import { StatusPill } from "@/components/StatusPill";
 import { requireRole } from "@/modules/auth/session";
 import { getTeam } from "@/modules/clubs/queries";
-import { getOrderForm } from "@/modules/orders/form";
+import { changesRequestedBy, getOrderForm } from "@/modules/orders/form";
+import { clubDecisionAction } from "../actions";
 import { orderProgress } from "@/modules/orders/progress";
 import { STATUS_LABEL } from "@/modules/orders/status";
 import { getPayment } from "@/modules/payments/demo";
@@ -50,7 +51,9 @@ export default async function ClubOrderPage({
     production_stage_at: order.productionStageAt,
     estimated_delivery_date: order.estimatedDeliveryDate,
   });
-  const note = ["changes_requested", "rejected"].includes(order.status) ? order.tgfComment : null;
+  const by = changesRequestedBy(form);
+  const note =
+    by === "club" ? `You asked the coach: ${order.clubComment ?? ""}` : ["changes_requested", "rejected"].includes(order.status) ? order.tgfComment : null;
   const history = [...form.history].reverse();
 
   return (
@@ -68,7 +71,7 @@ export default async function ClubOrderPage({
             <span className="chip chip--ok"><Icon name="check" />Paid {money(payment.amountPaid ?? payment.total)} · {shortDay(payment.paidAt)}</span>
           )}
           <StatusPill status={order.status} />
-          {["draft", "changes_requested"].includes(order.status) ? (
+          {["draft", "changes_requested", "club_review"].includes(order.status) ? (
             <Link href={`/coach/orders/${id}`} className="btn btn--primary">Edit order</Link>
           ) : (
             <Link href={`/coach/orders/${id}`} className="btn">Coach view</Link>
@@ -78,12 +81,40 @@ export default async function ClubOrderPage({
 
       <Notice ok={ok} error={error} />
 
+      {order.status === "club_review" && (
+        <section className="approval" aria-labelledby="approval-title">
+          <div className="approval__head">
+            <span className="approval__icon"><Icon name="shield" /></span>
+            <div>
+              <h2 id="approval-title" className="h" style={{ fontSize: 24 }}>Your approval is needed</h2>
+              <p className="muted" style={{ margin: "4px 0 0" }}>
+                The coach sent this order for {money(order.total)}. Check players, sizes and products below.
+                Once you approve it, it goes to The Goal Factory.
+              </p>
+            </div>
+          </div>
+          <form action={clubDecisionAction} className="approval__form">
+            <input type="hidden" name="orderId" value={id} />
+            <label className="field grow" style={{ minWidth: 240 }}>
+              <span>Comment for the coach (needed to send it back)</span>
+              <input className="input" name="comment" maxLength={500} placeholder="e.g. Add the two new players before sending" />
+            </label>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <button className="btn" type="submit" name="decision" value="send_back">Send back to coach</button>
+              <button className="btn btn--primary" type="submit" name="decision" value="approve">
+                <Icon name="check" />Approve and send to TGF
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
       {order.status === "payment_pending" && payment?.invoiceUrl && (
         <div className="notice">
           <Icon name="card" />
           <div className="grow" style={{ minWidth: 220 }}>
             <strong>Approved by The Goal Factory. Pay {money(payment.total)} to start production.</strong>
-            <div style={{ fontSize: 13 }}>The coach can pay too. Production starts once the payment is received.</div>
+            <div style={{ fontSize: 13 }}>Production starts once the payment is received.</div>
           </div>
           <a className="btn btn--primary" href={payment.invoiceUrl}>Pay now</a>
         </div>

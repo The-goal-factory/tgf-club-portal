@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ClubCrest } from "@/components/ClubCrest";
 import { Notice } from "@/components/Notice";
 import { requireRole } from "@/modules/auth/session";
+import { clubRequiresApproval } from "@/modules/orders/form";
 import { demoPaymentsEnabled, getPayment } from "@/modules/payments/demo";
 import { payDemoAction } from "./actions";
 
@@ -19,6 +20,10 @@ export default async function PayPage({
 }) {
   const session = await requireRole();
   const [{ id }, { ok, error }] = await Promise.all([params, searchParams]);
+  // In clubs with a club admin, the admin pays; coaches there never see amounts.
+  if (session.role === "coach" && session.clubId && (await clubRequiresApproval(session.clubId))) {
+    redirect(`/coach/orders/${encodeURIComponent(id)}?error=${encodeURIComponent("Your club admin handles the payment for this order.")}`);
+  }
   const p = await getPayment(id);
   if (!p) notFound();
 

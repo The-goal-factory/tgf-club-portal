@@ -5,7 +5,7 @@ import { requireWorkspace } from "@/modules/auth/workspace";
 import { listOrders } from "@/modules/orders/queries";
 
 export default async function CoachOrders({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
-  const { teamId } = await requireWorkspace();
+  const { teamId, isClubAdmin } = await requireWorkspace();
   const { ok } = await searchParams;
   const orders = teamId ? await listOrders({ teamId }) : [];
   return (
@@ -18,7 +18,7 @@ export default async function CoachOrders({ searchParams }: { searchParams: Prom
         <Link className="btn primary" href="/coach/orders/new">New team order</Link>
       </div>
       <Notice ok={ok} />
-      <OrdersTable orders={orders} linkBase="/coach/orders" />
+      <OrdersTable orders={orders} linkBase="/coach/orders" showPrices={isClubAdmin} />
     </>
   );
 }

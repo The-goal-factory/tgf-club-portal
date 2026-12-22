@@ -67,6 +67,7 @@ export type OrderForm = {
     requestedDeliveryDate: string | null;
     notes: string | null;
     tgfComment: string | null;
+    clubComment: string | null;
     submittedAt: string | null;
     orderType: "roster" | "quick";
     approvedAt: string | null;
@@ -82,7 +83,7 @@ export type OrderForm = {
   items: FormItem[]; // every product the team can order
   players: FormPlayer[]; // active roster + anyone already on the order
   lines: FormLine[];
-  history: { toStatus: OrderStatus; comment: string | null; at: string }[];
+  history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; comment: string | null; at: string }[];
 };
 
 const sizeRank = (s: string | null) => {
@@ -175,7 +176,7 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
   let q = supabase
     .from("team_orders")
     .select(
-      "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, submitted_at, team_id, club_id, order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, tracking_number",
+      "id, order_number, title, status, total, requested_delivery_date, notes, tgf_comment, club_comment, submitted_at, team_id, club_id, order_type, approved_at, production_stage, production_stage_at, estimated_delivery_date, tracking_number",
     )
     .eq("id", orderId);
   if (teamId) q = q.eq("team_id", teamId);
@@ -192,7 +193,7 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
     supabase.from("clubs").select("personalization_fee").eq("id", o.club_id).maybeSingle(),
     supabase
       .from("order_status_history")
-      .select("to_status, comment, created_at")
+      .select("from_status, to_status, comment, created_at")
       .eq("team_order_id", o.id)
       .order("created_at"),
   ]);
@@ -232,6 +233,7 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
       requestedDeliveryDate: o.requested_delivery_date,
       notes: o.notes,
       tgfComment: o.tgf_comment,
+      clubComment: o.club_comment ?? null,
       submittedAt: o.submitted_at,
       orderType: o.order_type as "roster" | "quick",
       approvedAt: o.approved_at,
@@ -242,12 +244,16 @@ export async function getOrderForm(orderId: string, teamId: string | null): Prom
       teamId: o.team_id,
       clubId: o.club_id,
     },
-    editable: EDITABLE_BY_CLUB.includes(o.status as OrderStatus),
+    // Club admins can also fix an order waiting for their approval (club_review).
+    editable:
+      EDITABLE_BY_CLUB.includes(o.status as OrderStatus) ||
+      (o.status === "club_review" && (await isClubAdminOf(supabase, o.club_id))),
     personalizationFee: Number(clubRes.data?.personalization_fee ?? 0),
     items,
     players,
     lines,
     history: (histRes.data ?? []).map((h) => ({
+      fromStatus: (h.from_status as OrderStatus | null) ?? null,
       toStatus: h.to_status as OrderStatus,
       comment: h.comment,
       at: h.created_at,
@@ -528,7 +534,15 @@ export function orderProblems(form: OrderForm): string[] {
   return problems;
 }
 
-export async function submitOrder(orderId: string, teamId: string): Promise<Result> {
+async function isClubAdminOf(supabase: Awaited<ReturnType<typeof createClient>>, clubId: string): Promise<boolean> {
+  const { data } = await supabase.rpc("is_club_admin", { c: clubId });
+  return data === true;
+}
+
+/** Sends the order on. A coach's order goes to the club admin first (club_review) when the club has
+ *  one; a club admin's order — or one they approve — goes to The Goal Factory (submitted).
+ *  The database enforces the same rule (guard_team_order_update). */
+export async function submitOrder(orderId: string, teamId: string): Promise<Result<"club_review" | "submitted">> {
   const form = await getOrderForm(orderId, teamId);
   if (!form) return { ok: false, error: "Order not found" };
   if (!form.editable) return { ok: false, error: "This order was already sent" };
@@ -536,13 +550,18 @@ export async function submitOrder(orderId: string, teamId: string): Promise<Resu
   if (problems.length) return { ok: false, error: problems.join(" ") };
 
   const supabase = await createClient();
+  const [needsClub, isAdmin] = await Promise.all([
+    supabase.rpc("club_requires_approval", { c: form.order.clubId }).then((r) => r.data === true),
+    isClubAdminOf(supabase, form.order.clubId),
+  ]);
+  const status = needsClub && !isAdmin ? "club_review" : "submitted";
   const { data, error } = await supabase
     .from("team_orders")
-    .update({ status: "submitted" })
+    .update({ status })
     .eq("id", orderId)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "Could not send the order" };
-  return { ok: true };
+  return { ok: true, data: status };
 }
 
 export async function deleteDraft(orderId: string, teamId: string): Promise<Result> {
@@ -730,4 +749,18 @@ export async function createReorder(
     }
   }
   return { ok: true, data: { id: order.id, skipped } };
+}
+
+/** Who asked for the changes on an order in changes_requested: its club admin or The Goal Factory. */
+export function changesRequestedBy(form: OrderForm): "club" | "tgf" | null {
+  if (form.order.status !== "changes_requested") return null;
+  const last = [...form.history].reverse().find((h) => h.toStatus === "changes_requested");
+  return last?.fromStatus === "club_review" ? "club" : "tgf";
+}
+
+/** True when this club has a club admin, so coaches' orders need club approval first. */
+export async function clubRequiresApproval(clubId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("club_requires_approval", { c: clubId });
+  return data === true;
 }

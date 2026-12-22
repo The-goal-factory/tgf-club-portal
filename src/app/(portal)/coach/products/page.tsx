@@ -3,17 +3,21 @@ import { createClient } from "@/lib/supabase/server";
 
 type Item = {
   id: string;
-  club_price: number;
+  club_price?: number;
   product: { title: string; product_type: string | null; image_url: string | null } | null;
   variants: { variant: { size: string | null } | null }[];
 };
 
 export default async function ClubProducts() {
-  const { clubId } = await requireWorkspace();
+  const { clubId, isClubAdmin } = await requireWorkspace();
+  // Coaches see the products and sizes, never the prices (not even fetched for them).
+  const showPrices = isClubAdmin;
   const supabase = await createClient();
   const { data } = await supabase
     .from("club_catalog_items")
-    .select("id, club_price, product:products(title, product_type, image_url), variants:club_catalog_variants(variant:product_variants(size))")
+    .select(
+      `id,${showPrices ? " club_price," : ""} product:products(title, product_type, image_url), variants:club_catalog_variants(variant:product_variants(size))`,
+    )
     .eq("club_id", clubId)
     .eq("active", true);
   const items = (data ?? []) as unknown as Item[];
@@ -23,7 +27,9 @@ export default async function ClubProducts() {
       <div>
         <p className="eyebrow">Private catalog</p>
         <h1>Club Products</h1>
-        <p className="muted" style={{ marginTop: 4 }}>Your club&apos;s exclusive kit at your partner prices.</p>
+        <p className="muted" style={{ marginTop: 4 }}>
+          {showPrices ? "Your club's exclusive kit at your partner prices." : "Your club's exclusive kit and the sizes available."}
+        </p>
       </div>
       <div className="grid">
         {items.map((i) => (
@@ -34,9 +40,11 @@ export default async function ClubProducts() {
             )}
             <span className="eyebrow">{i.product?.product_type}</span>
             <b>{i.product?.title}</b>
-            <span style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700 }}>
-              ${Number(i.club_price).toFixed(2)}
-            </span>
+            {showPrices && (
+              <span style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700 }}>
+                ${Number(i.club_price).toFixed(2)}
+              </span>
+            )}
             <span className="muted" style={{ fontSize: 13 }}>
               {i.variants.map((v) => v.variant?.size).filter(Boolean).join(" · ")}
             </span>

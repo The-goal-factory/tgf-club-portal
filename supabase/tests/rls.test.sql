@@ -92,9 +92,14 @@ select from tests.denied($$insert into public.team_order_lines (team_order_id, p
 insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
 select '77777777-0000-0000-0000-00000000000a', 'Liam Carter', item_id, variant_id, 1, 38 from fx;
 select from tests.ok((select count(*) from public.team_order_lines) = 1, 'coach A adds a line to own draft');
-update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a';
-select from tests.ok((select status = 'submitted' and submitted_at is not null from public.team_orders
-                 where id = '77777777-0000-0000-0000-00000000000a'), 'coach A submits own order');
+-- Club A has a club admin: the coach's order goes to club review first, never straight to TGF.
+select from tests.denied($$update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a'$$,
+                    'coach A cannot skip club approval');
+update public.team_orders set status = 'club_review' where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select status = 'club_review' from public.team_orders
+                 where id = '77777777-0000-0000-0000-00000000000a'), 'coach A sends own order to club review');
+select from tests.no_rows($$update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a'$$,
+                     'coach A cannot approve own order for the club');
 select from tests.no_rows($$update public.team_order_lines set quantity = 5$$, 'coach A cannot edit lines after submit');
 select from tests.no_rows($$delete from public.team_order_lines$$, 'coach A cannot delete lines after submit');
 select from tests.denied($$insert into public.team_order_lines (team_order_id, player_name, catalog_item_id, variant_id, quantity, unit_price)
@@ -105,6 +110,17 @@ select from tests.no_rows($$update public.team_orders set status = 'confirmed' w
 select from tests.denied($$update public.profiles set is_tgf_admin = true where id = auth.uid()$$,
                     'coach A cannot make himself TGF admin');
 select from tests.denied($$select public.sync_shopify_product('{}'::jsonb)$$, 'coach A cannot run Shopify sync functions');
+
+-- Club A admin approves the coach's order: it goes to TGF.
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.ok(public.order_is_editable('77777777-0000-0000-0000-00000000000a'), 'club A admin can fix an order in club review');
+update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a';
+select from tests.ok((select status = 'submitted' and submitted_at is not null and club_approved_by = 'aaaaaaaa-0000-0000-0000-000000000002'
+                        from public.team_orders where id = '77777777-0000-0000-0000-00000000000a'),
+                'club A admin approves the order and sends it to TGF');
+select from tests.ok((select count(*) = 1 from public.order_status_history
+                       where team_order_id = '77777777-0000-0000-0000-00000000000a' and from_status = 'club_review' and to_status = 'submitted'),
+                'club approval is logged in the order history');
 
 -- Coach of club B ---------------------------------------------------------------
 select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000004', false);
@@ -348,6 +364,9 @@ select from tests.ok((select bool_and(quantity = 2) from public.team_order_lines
                      'coach A can fix lines when TGF asks for changes');
 select from tests.denied($$update public.team_orders set tgf_comment = 'x' where id = '77777777-0000-0000-0000-00000000000a'$$,
                          'coach A cannot edit the TGF comment');
+-- The fixed order goes back through the club admin before reaching TGF again.
+update public.team_orders set status = 'club_review' where id = '77777777-0000-0000-0000-00000000000a';
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
 update public.team_orders set status = 'submitted' where id = '77777777-0000-0000-0000-00000000000a';
 
 select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
