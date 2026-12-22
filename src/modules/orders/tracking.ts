@@ -1,13 +1,28 @@
 import type { OrderStatus } from "./status";
 
 /**
- * Production tracking shown to clubs (Dec 2026).
+ * Order tracking shown to clubs (agreed with TGF, Dec 2026): five steps —
+ * Order Received → Order Approved → In Production → On its way → Delivered.
  *
- * After TGF approves an order, the portal shows its production stages with estimated dates,
- * based on the usual time each stage takes. TGF can confirm the real stage at any moment; the
- * stages after it are then estimated from that date, so a delay at the factory is visible.
+ * TGF still moves the order through its internal production stages (PRODUCTION_STAGES below:
+ * processing, sublimation, sewing, shipped from factory, with the carrier); clubs never see those
+ * names. They roll up into "In Production" (processing, sublimation, sewing) and "On its way"
+ * (shipped from factory, with the carrier). Dates are estimated from the usual time of each
+ * internal stage; when TGF confirms a stage, later dates are re-planned from that day.
  * "Delivered" and the tracking number are always set by TGF.
  */
+
+/** The steps a club sees, in order. */
+export const CLIENT_STEPS = [
+  { key: "received", label: "Order Received", detail: "Sent to The Goal Factory" },
+  { key: "approved", label: "Order Approved", detail: "Approved by The Goal Factory" },
+  { key: "in_production", label: "In Production", detail: "Your uniforms are being made" },
+  { key: "on_its_way", label: "On its way", detail: "On its way to your club" },
+  { key: "delivered", label: "Delivered", detail: "Received by your club" },
+] as const;
+
+/** Internal stages (TGF only) that show as "On its way" to the club. */
+const ON_ITS_WAY_FROM = 3; // index of "factory_shipped" in PRODUCTION_STAGES
 
 export const PRODUCTION_STAGES = [
   { key: "processing", label: "Processing", detail: "Order checked and sent to the factory", days: 3 },
@@ -41,6 +56,7 @@ const addDays = (d: Date, days: number) => new Date(d.getTime() + days * 86_400_
 
 export function orderTracking(o: {
   status: OrderStatus;
+  submitted_at?: string | null;
   approved_at: string | null;
   production_stage: string | null;
   production_stage_at: string | null;
@@ -79,25 +95,24 @@ export function orderTracking(o: {
   const lastEnd = addDays(starts[starts.length - 1], PRODUCTION_STAGES[PRODUCTION_STAGES.length - 1].days);
   const estimatedDelivery = o.estimated_delivery_date ? new Date(`${o.estimated_delivery_date}T12:00:00Z`) : lastEnd;
 
-  const steps: TimelineStep[] = [
-    { key: "approved", label: "Order approved", detail: "Confirmed by The Goal Factory", date: new Date(o.approved_at), state: "done", estimated: false },
-    ...PRODUCTION_STAGES.map((s, i) => ({
-      key: s.key,
-      label: s.label,
-      detail: s.detail,
-      date: starts[i],
-      state: delivered || i < current ? ("done" as const) : i === current ? ("current" as const) : ("next" as const),
-      estimated: !delivered && i > current,
-    })),
-    {
-      key: "delivered",
-      label: "Delivered",
-      detail: delivered ? "Received" : "Estimated delivery",
-      date: estimatedDelivery,
-      state: delivered ? "done" : "next",
-      estimated: !delivered,
-    },
+  // Roll the internal stage up into the club's five steps (index into CLIENT_STEPS).
+  const shipping = o.status === "shipped" || current >= ON_ITS_WAY_FROM;
+  const clientCurrent = delivered ? 4 : shipping ? 3 : 2;
+  const dates: (Date | null)[] = [
+    o.submitted_at ? new Date(o.submitted_at) : null,
+    new Date(o.approved_at),
+    starts[0],
+    starts[ON_ITS_WAY_FROM],
+    estimatedDelivery,
   ];
+  const steps: TimelineStep[] = CLIENT_STEPS.map((s, i) => ({
+    key: s.key,
+    label: s.label,
+    detail: s.key === "delivered" && !delivered ? "Estimated delivery" : s.detail,
+    date: dates[i],
+    state: delivered || i < clientCurrent ? ("done" as const) : i === clientCurrent ? ("current" as const) : ("next" as const),
+    estimated: !delivered && i > clientCurrent,
+  }));
   return { steps, estimatedDelivery: delivered ? null : estimatedDelivery, confirmedByTgf: confirmedIndex >= 0 };
 }
 

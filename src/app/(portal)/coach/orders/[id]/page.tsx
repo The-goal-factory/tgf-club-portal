@@ -54,6 +54,7 @@ export default async function OrderPage({
   const problems = orderProblems(form);
   const tracking = orderTracking({
     status: order.status,
+    submitted_at: order.submittedAt,
     approved_at: order.approvedAt,
     production_stage: order.productionStage,
     production_stage_at: order.productionStageAt,

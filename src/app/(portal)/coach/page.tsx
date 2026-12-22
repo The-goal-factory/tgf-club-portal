@@ -48,7 +48,7 @@ export default async function CoachDashboard() {
   const liveStepIndex = live ? live.t!.steps.findIndex((s) => s.state === "current") : -1;
   const liveStep = live && liveStepIndex >= 0 ? live.t!.steps[liveStepIndex] : null;
   const stepNumber = liveStepIndex >= 0 ? liveStepIndex + 1 : live ? live.t!.steps.filter((s) => s.state === "done").length : 0;
-  const totalSteps = live?.t!.steps.length ?? 7;
+  const totalSteps = live?.t!.steps.length ?? 5;
 
   // Previews built from the real roster: three players, and the most common jersey sizes.
   const preview = players.slice(0, 3);
@@ -87,12 +87,12 @@ export default async function CoachDashboard() {
               <div style={{ fontSize: 13, color: "var(--side-muted)" }}>Estimated delivery</div>
               <div className="h big" style={{ fontSize: 64, marginTop: 4 }}>{shortDate(live.t!.estimatedDelivery)}</div>
             </div>
-            <div className="bar" role="img" aria-label={`Stage ${stepNumber} of ${totalSteps}`} style={{ gridTemplateColumns: `repeat(${totalSteps}, minmax(0, 1fr))` }}>
+            <div className="bar" role="img" aria-label={`Step ${stepNumber} of ${totalSteps}`} style={{ gridTemplateColumns: `repeat(${totalSteps}, minmax(0, 1fr))` }}>
               {Array.from({ length: totalSteps }, (_, i) => <i key={i} className={i < stepNumber ? "f" : ""} />)}
             </div>
             <div className="row between" style={{ flexWrap: "wrap" }}>
               <span style={{ fontSize: 14 }}>
-                Stage {stepNumber} of {totalSteps} · <strong>{liveStep?.label ?? "In production"}</strong>
+                Step {stepNumber} of {totalSteps} · <strong>{liveStep?.label ?? "In Production"}</strong>
                 {liveStep?.detail ? ` — ${liveStep.detail.toLowerCase()}` : ""}
               </span>
               <Link href={`/coach/orders/${live.o.id}`} className="btn btn--inverse">

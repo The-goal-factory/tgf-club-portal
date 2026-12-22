@@ -5,7 +5,7 @@ export function OrderTimeline({ tracking, trackingNumber }: { tracking: Tracking
   return (
     <section className="card">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-        <h2 style={{ margin: 0 }}>Production tracking</h2>
+        <h2 style={{ margin: 0 }}>Order tracking</h2>
         {tracking.estimatedDelivery && (
           <span>
             Estimated delivery: <b>{shortDate(tracking.estimatedDelivery)}</b>

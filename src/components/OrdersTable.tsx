@@ -1,6 +1,6 @@
 import type { OrderSummary } from "@/modules/orders/queries";
 import Link from "next/link";
-import { orderTracking, PRODUCTION_STAGES, shortDate } from "@/modules/orders/tracking";
+import { orderTracking, shortDate } from "@/modules/orders/tracking";
 import { StatusPill } from "./StatusPill";
 
 /** "Sewing · est. Jan 18" once in production. Delivery dates are set by TGF's production times. */
@@ -9,7 +9,7 @@ function delivery(o: OrderSummary) {
   if (!t) return o.status === "rejected" ? "—" : "Dated once in production";
   if (o.status === "delivered") return "Delivered";
   const current = t.steps.find((s) => s.state === "current");
-  const stage = PRODUCTION_STAGES.find((s) => s.key === current?.key)?.label;
+  const stage = current?.label;
   return `${stage ? `${stage} · ` : ""}est. ${shortDate(t.estimatedDelivery)}`;
 }
 

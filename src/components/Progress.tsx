@@ -4,8 +4,8 @@ import { shortDate } from "@/modules/orders/tracking";
 
 type OrderLike = Parameters<typeof orderProgress>[0];
 
-/** Seven thin segments, one per production stage. */
-export function SegBar({ filled, total = 7, dark = false }: { filled: number; total?: number; dark?: boolean }) {
+/** Five thin segments, one per client step. */
+export function SegBar({ filled, total = 5, dark = false }: { filled: number; total?: number; dark?: boolean }) {
   return (
     <div className={`segs${dark ? " segs--dark" : ""}`} aria-hidden>
       {Array.from({ length: total }, (_, i) => <span key={i} className={i < filled ? "f" : ""} />)}
@@ -13,10 +13,10 @@ export function SegBar({ filled, total = 7, dark = false }: { filled: number; to
   );
 }
 
-/** "Progress" cell for order tables: status text + 7-segment bar. */
+/** "Progress" cell for order tables: status text + 5-step bar. */
 export function ProgressCell({ order }: { order: OrderLike }) {
   const p = orderProgress(order);
-  const label = p.kind === "production" ? `${p.name} · ${p.step} of ${p.total}` : STATUS_LABEL[order.status as OrderStatus];
+  const label = p.step > 0 ? `${p.name} · ${p.step} of ${p.total}` : STATUS_LABEL[order.status as OrderStatus];
   return (
     <div style={{ minWidth: 170 }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: order.status === "changes_requested" ? "var(--err)" : "var(--ink)" }}>{label}</div>
@@ -41,7 +41,7 @@ export function TrackBlock({ progress, orderedOn, note }: { progress: Progress; 
       <div className="tb-head">
         <div style={{ flex: "1 1 380px" }}>
           <p className="eb" style={{ color: "var(--side-muted)" }}>
-            {p.kind === "production" ? `Track your order · Stage ${p.step} of ${p.total}` : `Before production · Step ${p.step} of ${p.total}`}
+            {p.step > 0 ? `Track your order · Step ${p.step} of ${p.total}` : "Not sent to The Goal Factory yet"}
           </p>
           <div className="h tb-title">{p.name}</div>
           <div className="tb-detail">{p.detail}</div>
@@ -72,7 +72,7 @@ export function TrackBlock({ progress, orderedOn, note }: { progress: Progress; 
       </div>
       {p.kind === "production" && (
         <div className="tb-foot">
-          {p.tracking.confirmedByTgf ? "The current stage is confirmed by The Goal Factory. Later dates are estimates." : "Dates are estimated from usual production times. The Goal Factory confirms each stage."}
+          {p.tracking.confirmedByTgf ? "The current step is confirmed by The Goal Factory. Later dates are estimates." : "Dates are estimated from usual production times. The Goal Factory confirms each step."}
         </div>
       )}
     </section>
