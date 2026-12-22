@@ -50,6 +50,7 @@ export default async function AdminOrderPage({
   const VERSION: Record<string, string> = { player: "Player", fan: "Fan" };
   const tracking = orderTracking({
     status: order.status,
+    submitted_at: order.submittedAt,
     approved_at: order.approvedAt,
     production_stage: order.productionStage,
     production_stage_at: order.productionStageAt,
@@ -163,11 +164,13 @@ export default async function AdminOrderPage({
             <form action={setTrackingAction} style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
               <input type="hidden" name="orderId" value={order.id} />
               <label className="field">
-                Current stage
+                Current stage (internal)
                 <select className="input" name="stage" defaultValue={order.productionStage ?? ""}>
                   <option value="">Automatic (from usual times)</option>
-                  {PRODUCTION_STAGES.map((s) => (
-                    <option key={s.key} value={s.key}>{s.label}</option>
+                  {PRODUCTION_STAGES.map((s, i) => (
+                    <option key={s.key} value={s.key}>
+                      {s.label} — club sees &quot;{i < 3 ? "In Production" : "On its way"}&quot;
+                    </option>
                   ))}
                 </select>
               </label>

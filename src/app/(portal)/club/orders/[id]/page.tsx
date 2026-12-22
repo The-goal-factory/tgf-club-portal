@@ -46,6 +46,7 @@ export default async function ClubOrderPage({
   const pieces = form.lines.reduce((n, l) => n + l.quantity, 0);
   const progress = orderProgress({
     status: order.status,
+    submitted_at: order.submittedAt,
     approved_at: order.approvedAt,
     production_stage: order.productionStage,
     production_stage_at: order.productionStageAt,

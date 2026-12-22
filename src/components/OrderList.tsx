@@ -2,7 +2,7 @@ import Link from "next/link";
 import { StatusPill } from "@/components/StatusPill";
 import type { OrderSummary } from "@/modules/orders/queries";
 import type { OrderExtra } from "@/modules/orders/cards";
-import { orderTracking, PRODUCTION_STAGES, shortDate } from "@/modules/orders/tracking";
+import { orderTracking, shortDate } from "@/modules/orders/tracking";
 
 const money = (n: number) => `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
@@ -13,7 +13,7 @@ function nextStep(o: OrderSummary): { top: string; main: string } {
   if (o.status === "delivered") return { top: "Delivered", main: "Received" };
   if (t) {
     const current = t.steps.find((s) => s.state === "current");
-    const stage = PRODUCTION_STAGES.find((s) => s.key === current?.key)?.label ?? "In production";
+    const stage = current?.label ?? "In Production";
     return { top: stage, main: `Arrives ${shortDate(t.estimatedDelivery)}` };
   }
   switch (o.status) {
