@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { TEAM_COOKIE } from "@/modules/auth/workspace";
 import { Sidebar, type SidebarClub } from "@/components/Sidebar";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/modules/auth/session";
@@ -13,16 +15,28 @@ export default async function PortalLayout({ children }: { children: React.React
   // Coaches and club admins see their own club's crest and name at the top of the menu.
   let club: SidebarClub | null = null;
   const badges: Record<string, number> = {};
-  if (session.role !== "tgf_admin" && session.clubId) {
+  // A coach with several teams works on the one chosen in the coach screens (cookie, checked
+  // against their own memberships); the sidebar shows that team and its club.
+  let coachTeamId = session.teamId;
+  let clubId = session.clubId;
+  if (session.role === "coach") {
+    const chosen = (await cookies()).get(TEAM_COOKIE)?.value;
+    const m = session.memberships.find((x) => x.role === "coach" && x.team_id === chosen);
+    if (m) {
+      coachTeamId = m.team_id;
+      clubId = m.club_id;
+    }
+  }
+  if (session.role !== "tgf_admin" && clubId) {
     const supabase = await createClient();
     // One round of queries in parallel: club, and the coach's team (or the club's current season).
     const [clubRes, teamRes, seasonRes, reviewRes] = await Promise.all([
-      supabase.from("clubs").select("name, short_name, color, logo_url").eq("id", session.clubId).maybeSingle(),
-      session.role === "coach" && session.teamId
-        ? supabase.from("teams").select("name, season:seasons(name)").eq("id", session.teamId).maybeSingle()
+      supabase.from("clubs").select("name, short_name, color, logo_url").eq("id", clubId).maybeSingle(),
+      session.role === "coach" && coachTeamId
+        ? supabase.from("teams").select("name, season:seasons(name)").eq("id", coachTeamId).maybeSingle()
         : Promise.resolve({ data: null }),
       session.role !== "coach"
-        ? supabase.from("seasons").select("name").eq("club_id", session.clubId).eq("is_current", true).maybeSingle()
+        ? supabase.from("seasons").select("name").eq("club_id", clubId).eq("is_current", true).maybeSingle()
         : Promise.resolve({ data: null }),
       // Club admins: orders their coaches sent that wait for club approval (badge on "Team orders").
       session.role === "club_admin"
