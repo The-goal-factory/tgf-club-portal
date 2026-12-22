@@ -23,7 +23,7 @@ export function OrdersProgressTable({ orders, linkBase, showTeam = true }: { ord
         </thead>
         <tbody>
           {orders.map((o) => (
-            <tr key={o.id} className={o.status === "changes_requested" ? "row-err" : ""}>
+            <tr key={o.id} className={o.status === "changes_requested" ? "row-err" : o.status === "club_review" ? "row-warn" : ""}>
               <td><Link href={`${linkBase}/${o.id}`} className="mono" style={{ fontWeight: 600 }}>TGF-{o.order_number}</Link></td>
               {showTeam && <td>{o.team?.name}</td>}
               <td>

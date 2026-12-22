@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
  * before the season starts still count for it.
  */
 export const COUNTED_STATUSES = ["confirmed", "in_production", "quality_control", "shipped", "delivered"];
-export const PIPELINE_STATUSES = ["submitted", "payment_pending"];
+export const PIPELINE_STATUSES = ["club_review", "submitted", "payment_pending"];
 
 export type TeamSpend = { teamId: string; name: string; total: number; orders: number; pipeline: number };
 

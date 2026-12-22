@@ -12,10 +12,11 @@ export default async function PortalLayout({ children }: { children: React.React
 
   // Coaches and club admins see their own club's crest and name at the top of the menu.
   let club: SidebarClub | null = null;
+  const badges: Record<string, number> = {};
   if (session.role !== "tgf_admin" && session.clubId) {
     const supabase = await createClient();
     // One round of queries in parallel: club, and the coach's team (or the club's current season).
-    const [clubRes, teamRes, seasonRes] = await Promise.all([
+    const [clubRes, teamRes, seasonRes, reviewRes] = await Promise.all([
       supabase.from("clubs").select("name, short_name, color, logo_url").eq("id", session.clubId).maybeSingle(),
       session.role === "coach" && session.teamId
         ? supabase.from("teams").select("name, season:seasons(name)").eq("id", session.teamId).maybeSingle()
@@ -23,7 +24,13 @@ export default async function PortalLayout({ children }: { children: React.React
       session.role !== "coach"
         ? supabase.from("seasons").select("name").eq("club_id", session.clubId).eq("is_current", true).maybeSingle()
         : Promise.resolve({ data: null }),
+      // Club admins: orders their coaches sent that wait for club approval (badge on "Team orders").
+      session.role === "club_admin"
+        ? supabase.from("team_orders").select("id", { count: "exact", head: true }).eq("club_id", session.clubId).eq("status", "club_review")
+        : Promise.resolve({ count: 0 }),
     ]);
+    const waiting = (reviewRes as { count: number | null }).count ?? 0;
+    if (waiting) badges["/club/orders"] = waiting;
     const data = clubRes.data;
     const t = teamRes.data as unknown as { name: string; season: { name: string } | null } | null;
     const teamName: string | null = t?.name ?? null;
@@ -33,7 +40,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="app">
-      <Sidebar role={session.role} name={session.fullName} club={club} />
+      <Sidebar role={session.role} name={session.fullName} club={club} badges={badges} />
       <main className="main"><div className="wrap">{children}</div></main>
     </div>
   );

@@ -32,6 +32,7 @@ const NAV: Record<Role, Item[]> = {
     { href: "/club/orders", label: "Team orders", short: "Orders", icon: "list" },
     { href: "/coach/orders/new", label: "New order", short: "New", icon: "plus" },
     { href: "/coach/roster", label: "Rosters", short: "Rosters", icon: "edit" },
+    { href: "/coach/products", label: "Club products", short: "Products", icon: "shirt" },
     { href: "/club/coaches", label: "Coaches", short: "Coaches", icon: "users" },
   ],
   tgf_admin: [
@@ -48,7 +49,18 @@ const NAV: Record<Role, Item[]> = {
 const ROLE_LABEL: Record<Role, string> = { coach: "Coach", club_admin: "Club admin", tgf_admin: "TGF admin" };
 
 /** Desktop: dark side menu. Mobile (≤820px, CSS): top bar with the club + bottom tab bar. */
-export function Sidebar({ role, name, club }: { role: Role; name: string; club?: SidebarClub | null }) {
+/** badges: a count shown next to a menu item (e.g. orders waiting for the club admin's approval). */
+export function Sidebar({
+  role,
+  name,
+  club,
+  badges = {},
+}: {
+  role: Role;
+  name: string;
+  club?: SidebarClub | null;
+  badges?: Record<string, number>;
+}) {
   const path = usePathname();
   const items = NAV[role];
   // Highlight the clicked item right away, before the next screen finishes loading.
@@ -83,6 +95,9 @@ export function Sidebar({ role, name, club }: { role: Role; name: string; club?:
             <Link key={i.href} href={i.href} aria-current={active === i.href ? "page" : undefined} onClick={() => i.href !== current && setPending(i.href)}>
               <Icon name={i.icon} />
               {i.label}
+              {badges[i.href] ? (
+                <span className="navbadge" aria-label={`${badges[i.href]} need your approval`}>{badges[i.href]}</span>
+              ) : null}
             </Link>
           ))}
         </nav>
@@ -115,7 +130,10 @@ export function Sidebar({ role, name, club }: { role: Role; name: string; club?:
       <nav className="tabbar" aria-label="Main (mobile)">
         {items.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active === i.href ? "page" : undefined} onClick={() => i.href !== current && setPending(i.href)}>
-            <Icon name={i.icon} />
+            <span style={{ position: "relative", display: "inline-flex" }}>
+              <Icon name={i.icon} />
+              {badges[i.href] ? <span className="navbadge navbadge--dot">{badges[i.href]}</span> : null}
+            </span>
             {i.short}
           </Link>
         ))}

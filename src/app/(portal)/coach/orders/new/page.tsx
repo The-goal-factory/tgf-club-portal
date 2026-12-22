@@ -10,7 +10,7 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 const VERSION_LABEL: Record<string, string> = { player: "Player version", fan: "Fan version" };
 
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ error?: string; type?: string }> }) {
-  const { teamId, clubId } = await requireWorkspace();
+  const { teamId, clubId, isClubAdmin } = await requireWorkspace();
   if (!teamId || !clubId) return <div className="card">Your account is not assigned to a team yet.</div>;
   const { error, type } = await searchParams;
   const quick = type === "quick";
@@ -116,7 +116,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
                     <img src={i.imageUrl} alt="" style={{ width: 52, height: 52, objectFit: "contain", background: "#fff", borderRadius: 6, flex: "none" }} />
                   )}
                   <span>
-                    <b>{i.title}</b> · {money(i.price)}
+                    <b>{i.title}</b>{isClubAdmin ? ` · ${money(i.price)}` : ""}
                     <span className="muted" style={{ display: "block", fontSize: 13 }}>
                       {[i.version ? VERSION_LABEL[i.version] : null, i.personalizable ? "Name and number" : null, i.sizes.map((s) => s.size).join(" · ")]
                         .filter(Boolean)

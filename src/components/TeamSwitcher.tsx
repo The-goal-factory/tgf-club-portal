@@ -12,7 +12,8 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
   const path = usePathname();
   const router = useRouter();
   const [pending, start] = useTransition();
-  if (/^\/coach\/orders\/(?!new$)[^/]+$/.test(path)) return null;
+  // Not on a single order (it uses the order's own team) nor on club products (club-wide).
+  if (/^\/coach\/orders\/(?!new$)[^/]+$/.test(path) || path === "/coach/products") return null;
 
   return (
     <div className="notice" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>

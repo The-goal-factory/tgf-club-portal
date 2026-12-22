@@ -28,7 +28,18 @@ export function summary(form: OrderForm) {
 }
 
 
-export function Summary({ rows, total, title = "Summary" }: { rows: ReturnType<typeof summary>; total: number; title?: string }) {
+/** showPrices=false for coaches: they see products, sizes and quantities, never prices or totals. */
+export function Summary({
+  rows,
+  total,
+  title = "Summary",
+  showPrices = true,
+}: {
+  rows: ReturnType<typeof summary>;
+  total: number;
+  title?: string;
+  showPrices?: boolean;
+}) {
   if (!rows.length) return null;
   const fees = rows.reduce((n, r) => n + r.fees, 0);
   return (
@@ -37,7 +48,7 @@ export function Summary({ rows, total, title = "Summary" }: { rows: ReturnType<t
       <div className="tblwrap">
         <table>
           <thead>
-            <tr><th>Product</th><th>Sizes</th><th className="r">Qty</th><th className="r">Subtotal</th></tr>
+            <tr><th>Product</th><th>Sizes</th><th className="r">Qty</th>{showPrices && <th className="r">Subtotal</th>}</tr>
           </thead>
           <tbody>
             {rows.map((r) => (
@@ -45,21 +56,30 @@ export function Summary({ rows, total, title = "Summary" }: { rows: ReturnType<t
                 <td><b>{r.item.title}</b></td>
                 <td style={{ fontSize: 13 }}>{r.sizes.map(([s, n]) => `${n} × ${s}`).join(" · ")}</td>
                 <td className="r">{r.qty}</td>
-                <td className="r">{money(r.subtotal)}</td>
+                {showPrices && <td className="r">{money(r.subtotal)}</td>}
               </tr>
             ))}
-            {fees > 0 && (
+            {showPrices && fees > 0 && (
               <tr><td colSpan={3} className="muted">Includes personalization</td><td className="r">{money(fees)}</td></tr>
             )}
-            <tr>
-              <td colSpan={3}><b>Total</b></td>
-              <td className="r"><b>{money(total)}</b></td>
-            </tr>
+            {showPrices ? (
+              <tr>
+                <td colSpan={3}><b>Total</b></td>
+                <td className="r"><b>{money(total)}</b></td>
+              </tr>
+            ) : (
+              <tr>
+                <td colSpan={2}><b>Total pieces</b></td>
+                <td className="r"><b>{rows.reduce((n, r) => n + r.qty, 0)}</b></td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
       <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
-        Prices are your club&apos;s prices. When The Goal Factory approves the order, the club pays it with a payment link.
+        {showPrices
+          ? "Prices are your club's prices. When The Goal Factory approves the order, the club pays it with a payment link."
+          : "Your club admin approves the order and handles the payment with The Goal Factory."}
       </p>
     </section>
   );

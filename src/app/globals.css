@@ -376,3 +376,20 @@ select.input, select {
   cursor: pointer;
 }
 select:disabled { cursor: default; opacity: .6; }
+
+/* Menu badge: orders waiting for the club admin's approval */
+.navbadge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; display: inline-grid; place-items: center; border-radius: 11px; background: #E5484D; color: #fff; font: 700 12px var(--body); line-height: 1; }
+.navbadge--dot { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10px; margin: 0; }
+
+/* Club approval card on an order waiting for the club admin */
+.approval { border: 1px solid var(--warn, #9A6B12); background: var(--warn-bg, #F6EEDC); padding: 20px 22px; display: grid; gap: 16px; }
+.approval__head { display: flex; gap: 14px; align-items: flex-start; }
+.approval__icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--warn, #9A6B12); }
+.approval__form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+
+/* "Needs your approval" list on the club pages */
+.approval-list { border: 1px solid var(--warn, #9A6B12); background: var(--warn-bg, #F6EEDC); }
+.approval-list__row { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid rgba(0,0,0,.08); text-decoration: none; color: var(--ink); }
+.approval-list__row:first-of-type { border-top: 0; }
+.approval-list__row:hover { background: rgba(255,255,255,.5); }
+tr.row-warn td { background: var(--warn-bg); }

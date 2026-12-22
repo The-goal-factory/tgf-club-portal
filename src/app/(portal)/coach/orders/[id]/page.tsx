@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { StatusPill } from "@/components/StatusPill";
 import { requireWorkspace } from "@/modules/auth/workspace";
-import { getOrderForm, NAME_ON_BACK_MAX, orderProblems, type FormLine, type OrderForm } from "@/modules/orders/form";
+import { changesRequestedBy, clubRequiresApproval, getOrderForm, NAME_ON_BACK_MAX, orderProblems, type FormLine, type OrderForm } from "@/modules/orders/form";
 import { STATUS_LABEL } from "@/modules/orders/status";
 import { orderTracking } from "@/modules/orders/tracking";
 import { getPayment } from "@/modules/payments/demo";
@@ -26,10 +26,21 @@ export default async function OrderPage({
   searchParams: Promise<{ ok?: string; error?: string; count?: string }>;
 }) {
   const [{ id }, { ok, error, count }] = await Promise.all([params, searchParams]);
-  const { teamId } = await requireWorkspace(id);
+  const { teamId, isClubAdmin } = await requireWorkspace(id);
   if (!teamId) notFound();
   const [form, payment] = await Promise.all([getOrderForm(id, teamId), getPayment(id)]);
   if (!form) notFound();
+  // Coaches never see prices or totals; club admins do. A coach's order goes to the club admin first.
+  const showPrices = isClubAdmin;
+  const toClub = !isClubAdmin && (await clubRequiresApproval(form.order.clubId));
+  // Who pays: the club admin; a coach only in a club that has no club admin yet.
+  const canPay = isClubAdmin || !toClub;
+  const changesBy = changesRequestedBy(form);
+  const sendLabel = toClub
+    ? "Send to club admin for approval"
+    : form.order.status === "club_review"
+      ? "Approve and send to The Goal Factory"
+      : "Send to The Goal Factory";
 
   const { order, editable } = form;
   const onOrder = new Set(form.lines.map((l) => l.itemId));
@@ -73,20 +84,55 @@ export default async function OrderPage({
 
       <Notice ok={ok} error={error} count={count} />
 
-      {order.status === "changes_requested" && order.tgfComment && (
+      {changesBy === "club" && order.clubComment && (
+        <p className="alert" role="alert">
+          <b>Your club admin asked for changes:</b> {order.clubComment}
+        </p>
+      )}
+      {changesBy === "tgf" && order.tgfComment && (
         <p className="alert" role="alert">
           <b>The Goal Factory asked for changes:</b> {order.tgfComment}
         </p>
+      )}
+      {order.status === "club_review" && !isClubAdmin && (
+        <div className="notice">
+          <Icon name="shield" />
+          <div className="grow">
+            <strong>Waiting for your club admin&apos;s approval.</strong>
+            <div style={{ fontSize: 13 }}>Once they approve it, the order goes to The Goal Factory. You&apos;ll see the status here.</div>
+          </div>
+        </div>
+      )}
+      {order.status === "club_review" && isClubAdmin && (
+        <div className="notice">
+          <Icon name="shield" />
+          <div className="grow">
+            <strong>This order is waiting for your approval.</strong>
+            <div style={{ fontSize: 13 }}>Fix anything you need below, then approve it — or send it back to the coach from the club view.</div>
+          </div>
+          <Link className="btn" href={`/club/orders/${order.id}`}>Open approval</Link>
+        </div>
       )}
       {order.status === "rejected" && order.tgfComment && (
         <p className="alert" role="alert"><b>Rejected:</b> {order.tgfComment}</p>
       )}
 
-      {order.status === "payment_pending" && payment?.invoiceUrl && (
+      {order.status === "payment_pending" && !canPay && (
+        <div className="notice">
+          <Icon name="card" />
+          <div className="grow">
+            <strong>Approved by The Goal Factory.</strong>
+            <div style={{ fontSize: 13 }}>Your club admin handles the payment. Production starts once it is paid.</div>
+          </div>
+        </div>
+      )}
+      {order.status === "payment_pending" && canPay && payment?.invoiceUrl && (
         <section className="card hero" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <div>
             <p className="eyebrow">Approved by The Goal Factory</p>
-            <h2 style={{ margin: "4px 0" }}>Pay ${payment.total.toLocaleString("en-US", { minimumFractionDigits: 2 })} to start production</h2>
+            <h2 style={{ margin: "4px 0" }}>
+              {showPrices ? `Pay $${payment.total.toLocaleString("en-US", { minimumFractionDigits: 2 })} to start production` : "Pay to start production"}
+            </h2>
             <p className="muted" style={{ margin: 0 }}>Production and delivery dates start counting once the payment is received.</p>
           </div>
           <a className="btn primary" href={payment.invoiceUrl} style={{ padding: "14px 22px" }}>Pay now</a>
@@ -101,7 +147,7 @@ export default async function OrderPage({
       {tracking && <OrderTimeline tracking={tracking} trackingNumber={order.trackingNumber} />}
 
       {order.orderType === "quick" ? (
-        <QuickOrder form={form} problems={problems} />
+        <QuickOrder form={form} problems={problems} showPrices={showPrices} toClub={toClub} />
       ) : editable ? (
         <form action={saveOrderAction} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <input type="hidden" name="orderId" value={order.id} />
@@ -123,7 +169,7 @@ export default async function OrderPage({
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>
               Pick a size for each player, or &quot;—&quot; if they don&apos;t need that item.
               {personalized && ` Name on back: up to ${NAME_ON_BACK_MAX} characters. What you type is what gets printed, so check the spelling.`}
-              {form.personalizationFee > 0 && ` Personalization adds ${money(form.personalizationFee)} per item with a name.`}
+              {showPrices && form.personalizationFee > 0 && ` Personalization adds ${money(form.personalizationFee)} per item with a name.`}
             </p>
             <div className="tblwrap">
               <table>
@@ -154,10 +200,12 @@ export default async function OrderPage({
                           </button>
                         </div>
                         <div className="colhead__title">{c.title}</div>
-                        <div className="colhead__meta">
-                          {money(c.price)}
-                          {c.version ? ` · ${VERSION_LABEL[c.version]}` : ""}
-                        </div>
+                        {(showPrices || c.version) && (
+                          <div className="colhead__meta">
+                            {showPrices ? money(c.price) : ""}
+                            {c.version ? `${showPrices ? " · " : ""}${VERSION_LABEL[c.version]}` : ""}
+                          </div>
+                        )}
                       </th>
                     ))}
                     <th>Note</th>
@@ -241,7 +289,7 @@ export default async function OrderPage({
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <select className="input" name="addItemId" defaultValue={addable[0].id} aria-label="Product to add" style={{ maxWidth: 320 }}>
                   {addable.map((i) => (
-                    <option key={i.id} value={i.id}>{i.title} · {money(i.price)}</option>
+                    <option key={i.id} value={i.id}>{showPrices ? `${i.title} · ${money(i.price)}` : i.title}</option>
                   ))}
                 </select>
                 <button className="btn" type="submit" formAction={addItemAction}>Add product for everyone</button>
@@ -249,7 +297,7 @@ export default async function OrderPage({
             )}
           </section>
 
-          <Summary rows={rows} total={order.total} />
+          <Summary rows={rows} total={order.total} showPrices={showPrices} />
 
           {problems.length > 0 && (
             <div className="card" style={{ borderColor: "var(--warn)" }}>
@@ -263,11 +311,13 @@ export default async function OrderPage({
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className="btn" type="submit">Save draft</button>
             <button className="btn primary" type="submit" formAction={submitOrderAction}>
-              Send to The Goal Factory
+              {sendLabel}
             </button>
           </div>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-            Sending saves your changes first. After that the order is locked; if something needs fixing, TGF will send it back to you.
+            {toClub
+              ? "Sending saves your changes first. Your club admin reviews it, then it goes to The Goal Factory. If something needs fixing, it comes back to you."
+              : "Sending saves your changes first. After that the order is locked; if something needs fixing, TGF will send it back to you."}
           </p>
         </form>
       ) : (
@@ -312,7 +362,7 @@ export default async function OrderPage({
               </tbody>
             </table>
           </div>
-          <Summary rows={rows} total={order.total} />
+          <Summary rows={rows} total={order.total} showPrices={showPrices} />
         </>
       )}
 

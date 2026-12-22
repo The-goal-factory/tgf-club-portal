@@ -1,5 +1,6 @@
 export const ORDER_STATUSES = [
   "draft",
+  "club_review",
   "submitted",
   "changes_requested",
   "rejected",
@@ -16,6 +17,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 /** The main path shown in the club's progress bar. */
 export const ORDER_FLOW: OrderStatus[] = [
   "draft",
+  "club_review",
   "submitted",
   "payment_pending",
   "confirmed",
@@ -27,6 +29,7 @@ export const ORDER_FLOW: OrderStatus[] = [
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   draft: "Draft",
+  club_review: "Club approval",
   submitted: "Submitted",
   changes_requested: "Changes requested",
   rejected: "Rejected",
@@ -42,6 +45,7 @@ export type StatusTone = "neutral" | "info" | "warn" | "bad" | "accent" | "good"
 
 export const STATUS_TONE: Record<OrderStatus, StatusTone> = {
   draft: "neutral",
+  club_review: "warn",
   submitted: "info",
   changes_requested: "warn",
   rejected: "bad",
@@ -53,7 +57,8 @@ export const STATUS_TONE: Record<OrderStatus, StatusTone> = {
   delivered: "good",
 };
 
-/** Transitions TGF admins can make. Coaches only move draft/changes_requested -> submitted
+/** Transitions TGF admins can make. Coaches move draft/changes_requested -> club_review (or submitted
+ *  when the club has no club admin); club admins move club_review -> submitted / changes_requested
  *  (enforced again in the database by the team_orders_guard trigger). */
 export const TGF_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   submitted: ["payment_pending", "confirmed", "changes_requested", "rejected"],

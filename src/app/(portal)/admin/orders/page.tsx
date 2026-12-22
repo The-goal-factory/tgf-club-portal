@@ -6,7 +6,7 @@ import type { OrderStatus } from "@/modules/orders/status";
 
 const FILTERS: { key: string; label: string; statuses?: OrderStatus[] }[] = [
   { key: "review", label: "To review", statuses: ["submitted"] },
-  { key: "coach", label: "With the coach", statuses: ["draft", "changes_requested"] },
+  { key: "coach", label: "With the club", statuses: ["draft", "club_review", "changes_requested"] },
   { key: "production", label: "In progress", statuses: ["payment_pending", "confirmed", "in_production", "quality_control", "shipped"] },
   { key: "done", label: "Delivered", statuses: ["delivered"] },
   { key: "rejected", label: "Rejected", statuses: ["rejected"] },
