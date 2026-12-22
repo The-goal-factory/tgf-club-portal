@@ -393,3 +393,9 @@ select:disabled { cursor: default; opacity: .6; }
 .approval-list__row:first-of-type { border-top: 0; }
 .approval-list__row:hover { background: rgba(255,255,255,.5); }
 tr.row-warn td { background: var(--warn-bg); }
+
+/* By-player grid: size + how many of that product for the player */
+.sizeqty { display: flex; gap: 6px; align-items: center; }
+.sizeqty select { min-width: 96px; }
+.sizeqty__qty { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: 13px; }
+.sizeqty__qty input { width: 56px; padding-left: 8px; padding-right: 4px; text-align: center; }

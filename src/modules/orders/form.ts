@@ -18,6 +18,8 @@ import { EDITABLE_BY_CLUB } from "./status";
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 export const NAME_ON_BACK_MAX = 12;
+/** Most units of one product a single player can get in a by-player order. */
+export const PLAYER_MAX_QTY = 20;
 const NAME_ON_BACK_RE = /^[A-Z0-9 .'\-]*$/;
 
 export type FormItem = {
@@ -367,6 +369,7 @@ export type GridInput = {
     number: string;
     note: string;
     cells: Record<string, string>; // itemId -> variantId | "?" (needs a size) | "" (not ordered)
+    qty?: Record<string, string>; // itemId -> how many of that product this player gets (default 1)
   }[];
 };
 
@@ -413,6 +416,11 @@ export async function saveOrderGrid(orderId: string, teamId: string, input: Grid
       if (variantId && !item.sizes.some((s) => s.variantId === variantId)) {
         return { ok: false, error: `That size is not available for ${item.title}` };
       }
+      const qtyText = (row.qty?.[itemId] ?? "").trim();
+      const quantity = qtyText === "" ? 1 : Number(qtyText);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > PLAYER_MAX_QTY) {
+        return { ok: false, error: `${p.firstName} ${p.lastName}: ${item.title} quantity must be 1–${PLAYER_MAX_QTY}` };
+      }
       rows.push({
         team_order_id: orderId,
         player_id: p.id,
@@ -421,7 +429,7 @@ export async function saveOrderGrid(orderId: string, teamId: string, input: Grid
         variant_id: variantId,
         jersey_number: item.personalizable ? number : null,
         name_on_back: item.personalizable ? nameOnBack || null : null,
-        quantity: 1,
+        quantity,
         unit_price: 0, // the database sets the club price
         notes: row.note.trim().slice(0, 300) || null,
       });

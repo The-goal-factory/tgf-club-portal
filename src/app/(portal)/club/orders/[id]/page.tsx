@@ -179,7 +179,12 @@ export default async function ClubOrderPage({
                           {personalized && <td>{pl?.nameOnBack ?? "—"}</td>}
                           {columns.map((c) => {
                             const line = lineAt.get(`${p.id}:${c.id}`);
-                            return <td key={c.id} className="mono">{line ? (line.variantId ? sizeName.get(line.variantId) : "?") : "—"}</td>;
+                            return (
+                              <td key={c.id} className="mono">
+                                {line ? (line.variantId ? sizeName.get(line.variantId) : "?") : "—"}
+                                {line && line.quantity > 1 ? <b> × {line.quantity}</b> : null}
+                              </td>
+                            );
                           })}
                         </tr>
                       );
