@@ -8,7 +8,7 @@ type Team = { id: string; name: string };
 
 /** Club admins working in the coach screens: shows which team they are acting on and lets them
  *  switch. Hidden on a single order (that page always uses the order's own team). */
-export function TeamSwitcher({ teams, current }: { teams: Team[]; current: string }) {
+export function TeamSwitcher({ teams, current, asClubAdmin = true }: { teams: Team[]; current: string; asClubAdmin?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -19,7 +19,7 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
     <div className="notice" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <Icon name="shield" />
       <span>
-        <b>Club admin</b> · working on team
+        <b>{asClubAdmin ? "Club admin" : "Your teams"}</b> · working on team
       </span>
       <select
         className="input"
@@ -38,9 +38,11 @@ export function TeamSwitcher({ teams, current }: { teams: Team[]; current: strin
           <option key={t.id} value={t.id}>{t.name}</option>
         ))}
       </select>
-      <button type="button" className="btn btn--quiet" style={{ marginLeft: "auto" }} onClick={() => router.push("/club")}>
-        Back to club overview
-      </button>
+      {asClubAdmin && (
+        <button type="button" className="btn btn--quiet" style={{ marginLeft: "auto" }} onClick={() => router.push("/club")}>
+          Back to club overview
+        </button>
+      )}
     </div>
   );
 }

@@ -7,10 +7,10 @@ import { requireRole, type SessionContext } from "@/modules/auth/session";
 /**
  * The team a user works on in the coach screens (roster, orders, products).
  *
- * - Coach: always their own team, from the session.
- * - Club admin: any team of their club. The chosen team is kept in a cookie and switched with
- *   /coach/switch?team=<id>. When an order id is given, the order's own team is used instead,
- *   so a club admin can open and edit any order of their club.
+ * - Coach: the teams they coach (one or several, e.g. U10 and U15 with the same email).
+ * - Club admin: any team of their club.
+ * The chosen team is kept in a cookie and switched with /coach/switch?team=<id>. When an order id
+ * is given, the order's own team is used instead, so the order always opens on its own team.
  *
  * The database checks the same thing again (RLS: can_see_team lets club admins see every team
  * of their club), so a forged cookie or form value cannot reach another club.
@@ -27,6 +27,23 @@ export type Workspace = {
   isClubAdmin: boolean;
   teams: TeamOption[];
 };
+
+/** Teams this coach coaches (one membership per team), ordered by name. */
+export async function coachTeams(session: SessionContext): Promise<TeamOption[]> {
+  const ids = session.memberships.filter((m) => m.role === "coach" && m.team_id).map((m) => m.team_id as string);
+  if (!ids.length) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("teams").select("id, name, club_id").in("id", ids).order("name");
+  return (data ?? []).map((t) => ({ id: t.id as string, name: t.name as string, clubId: t.club_id as string }));
+}
+
+/** The teams this user can work on in the coach screens: a coach's own teams, or every team of
+ *  a club admin's club. */
+export async function workTeams(session: SessionContext): Promise<TeamOption[]> {
+  if (session.role === "coach") return coachTeams(session);
+  if (session.role === "club_admin") return adminTeams(session);
+  return [];
+}
 
 /** Teams of the clubs this club admin manages, ordered by name. */
 export async function adminTeams(session: SessionContext): Promise<TeamOption[]> {
@@ -49,13 +66,13 @@ async function orderTeam(orderId: string): Promise<string | null> {
 export async function requireWorkspace(orderId?: string): Promise<Workspace> {
   const session = await requireRole("coach", "club_admin");
 
-  if (session.role === "coach") {
-    // An empty team id means "not assigned yet": pages show a message, actions send to /coach.
-    return { session, teamId: session.teamId ?? "", clubId: session.clubId ?? "", isClubAdmin: false, teams: [] };
+  const isClubAdmin = session.role === "club_admin";
+  const teams = await workTeams(session);
+  if (!teams.length) {
+    if (isClubAdmin) redirect("/club/teams");
+    // A coach with no team yet: an empty team id makes pages show a message and actions go to /coach.
+    return { session, teamId: "", clubId: session.clubId ?? "", isClubAdmin: false, teams: [] };
   }
-
-  const teams = await adminTeams(session);
-  if (!teams.length) redirect("/club/teams");
 
   let team: TeamOption | undefined;
   if (orderId) {
@@ -66,5 +83,5 @@ export async function requireWorkspace(orderId?: string): Promise<Workspace> {
     const chosen = (await cookies()).get(TEAM_COOKIE)?.value;
     team = teams.find((t) => t.id === chosen) ?? teams[0];
   }
-  return { session, teamId: team.id, clubId: team.clubId, isClubAdmin: true, teams };
+  return { session, teamId: team.id, clubId: team.clubId, isClubAdmin, teams };
 }
