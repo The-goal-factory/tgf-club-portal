@@ -37,13 +37,16 @@ function back(orderId: string, result: Result<unknown>, okKey: string): never {
 function readGrid(f: FormData): GridInput {
   const players = f.getAll("player").map(String);
   const cells = new Map<string, Record<string, string>>();
+  const qty = new Map<string, Record<string, string>>();
   for (const [key, value] of f.entries()) {
-    if (!key.startsWith("cell:")) continue;
+    const isCell = key.startsWith("cell:");
+    if (!isCell && !key.startsWith("qty:")) continue;
     const [, playerId, itemId] = key.split(":");
     if (!playerId || !itemId) continue;
-    const row = cells.get(playerId) ?? {};
+    const target = isCell ? cells : qty;
+    const row = target.get(playerId) ?? {};
     row[itemId] = String(value);
-    cells.set(playerId, row);
+    target.set(playerId, row);
   }
   return {
     title: str(f, "title"),
@@ -55,6 +58,7 @@ function readGrid(f: FormData): GridInput {
       number: str(f, `num:${id}`),
       note: str(f, `note:${id}`),
       cells: cells.get(id) ?? {},
+      qty: qty.get(id) ?? {},
     })),
   };
 }

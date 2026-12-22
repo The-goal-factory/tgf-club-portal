@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { StatusPill } from "@/components/StatusPill";
 import { requireWorkspace } from "@/modules/auth/workspace";
-import { changesRequestedBy, clubRequiresApproval, getOrderForm, NAME_ON_BACK_MAX, orderProblems, type FormLine, type OrderForm } from "@/modules/orders/form";
+import { changesRequestedBy, clubRequiresApproval, getOrderForm, NAME_ON_BACK_MAX, orderProblems, PLAYER_MAX_QTY, type FormLine, type OrderForm } from "@/modules/orders/form";
 import { STATUS_LABEL } from "@/modules/orders/status";
 import { orderTracking } from "@/modules/orders/tracking";
 import { getPayment } from "@/modules/payments/demo";
@@ -167,7 +167,7 @@ export default async function OrderPage({
 
           <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-              Pick a size for each player, or &quot;—&quot; if they don&apos;t need that item.
+              Pick a size for each player, or &quot;—&quot; if they don&apos;t need that item. Use × to order more than one of a product for a player.
               {personalized && ` Name on back: up to ${NAME_ON_BACK_MAX} characters. What you type is what gets printed, so check the spelling.`}
               {showPrices && form.personalizationFee > 0 && ` Personalization adds ${money(form.personalizationFee)} per item with a name.`}
             </p>
@@ -252,19 +252,34 @@ export default async function OrderPage({
                           const value = line ? (line.variantId ?? "?") : "";
                           return (
                             <td key={c.id}>
-                              <select
-                                className="input"
-                                name={`cell:${p.id}:${c.id}`}
-                                defaultValue={value}
-                                aria-label={`${c.title} size for ${p.firstName} ${p.lastName}`}
-                                style={value === "?" ? { borderColor: "var(--warn)" } : undefined}
-                              >
-                                <option value="">—</option>
-                                <option value="?">Size?</option>
-                                {c.sizes.map((s) => (
-                                  <option key={s.variantId} value={s.variantId}>{s.size}</option>
-                                ))}
-                              </select>
+                              <div className="sizeqty">
+                                <select
+                                  className="input"
+                                  name={`cell:${p.id}:${c.id}`}
+                                  defaultValue={value}
+                                  aria-label={`${c.title} size for ${p.firstName} ${p.lastName}`}
+                                  style={value === "?" ? { borderColor: "var(--warn)" } : undefined}
+                                >
+                                  <option value="">—</option>
+                                  <option value="?">Size?</option>
+                                  {c.sizes.map((s) => (
+                                    <option key={s.variantId} value={s.variantId}>{s.size}</option>
+                                  ))}
+                                </select>
+                                <label className="sizeqty__qty" title="How many of this product for this player">
+                                  <span aria-hidden="true">×</span>
+                                  <input
+                                    className="input"
+                                    type="number"
+                                    name={`qty:${p.id}:${c.id}`}
+                                    min={1}
+                                    max={PLAYER_MAX_QTY}
+                                    inputMode="numeric"
+                                    defaultValue={line?.quantity ?? 1}
+                                    aria-label={`How many ${c.title} for ${p.firstName} ${p.lastName}`}
+                                  />
+                                </label>
+                              </div>
                             </td>
                           );
                         })}
@@ -353,7 +368,12 @@ export default async function OrderPage({
                         {personalized && <td>{pl?.nameOnBack ?? "—"}</td>}
                         {columns.map((c) => {
                           const line = lineAt.get(`${p.id}:${c.id}`);
-                          return <td key={c.id}>{line ? (line.variantId ? sizeName.get(line.variantId) : "?") : "—"}</td>;
+                          return (
+                            <td key={c.id}>
+                              {line ? (line.variantId ? sizeName.get(line.variantId) : "?") : "—"}
+                              {line && line.quantity > 1 ? <b> × {line.quantity}</b> : null}
+                            </td>
+                          );
                         })}
                         <td>{firstLine(p.id)?.notes ?? ""}</td>
                       </tr>
