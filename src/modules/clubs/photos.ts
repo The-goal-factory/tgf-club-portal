@@ -4,6 +4,7 @@
  */
 const PHOTOS: Record<string, { src: string; position: string }> = {
   "inter-detroit": { src: "/clubs/photos/inter-detroit.jpg", position: "50% 40%" },
+  "somerville-united": { src: "/clubs/photos/somerville-united.jpg", position: "60% 35%" },
   pinnacle: { src: "/clubs/photos/pinnacle.jpg", position: "50% 20%" },
 };
 const DEFAULT = { src: "/brand/login-photo.jpg", position: "35% 30%" };
