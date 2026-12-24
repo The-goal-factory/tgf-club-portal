@@ -337,7 +337,8 @@ tr.row-err td { background: var(--err-bg); }
   .orow-next { order: 4; min-width: 0; text-align: right; }
   .orow-next .muted { display: none; }
   .hero-order .body { padding: 20px; gap: 14px; }
-  .hero-order .photo { display: none; }
+  /* Mobile: the club photo goes on top, full width, same 2:1 ratio as the desktop file. */
+  .hero-order .photo { display: block; order: -1; flex: 1 1 100%; min-height: 0; aspect-ratio: 2 / 1; }
   .hero-order .h.big { font-size: 52px !important; }
   .stats4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; }
   .stats4 .card { padding: 16px !important; }
