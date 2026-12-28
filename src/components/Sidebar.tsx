@@ -42,6 +42,7 @@ const NAV: Record<Role, Item[]> = {
     { href: "/admin/catalog", label: "Products & prices", short: "Products", icon: "tag" },
     { href: "/admin/parent-orders", label: "Parent orders", short: "Parents", icon: "bag" },
     { href: "/admin/cashback", label: "Cashback", short: "Cashback", icon: "percent" },
+    { href: "/admin/shopify", label: "Shopify", short: "Shopify", icon: "bag" },
     { href: "/admin/team", label: "TGF team", short: "Team", icon: "key" },
   ],
 };
@@ -128,7 +129,7 @@ export function Sidebar({
       </header>
 
       <nav className="tabbar" aria-label="Main (mobile)">
-        {items.map((i) => (
+        {items.filter((i) => i.href !== "/admin/shopify").map((i) => (
           <Link key={i.href} href={i.href} aria-current={active === i.href ? "page" : undefined} onClick={() => i.href !== current && setPending(i.href)}>
             <span style={{ position: "relative", display: "inline-flex" }}>
               <Icon name={i.icon} />
