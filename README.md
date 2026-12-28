@@ -149,7 +149,7 @@ Shopify ya no permite crear apps desde el admin de la tienda; se crean en el **D
    `products/delete`, `orders/create`, `orders/updated`, `orders/paid`, `orders/cancelled`,
    `refunds/create`, `fulfillments/create`.
 5. En Vercel: `PAYMENTS_MODE=shopify` (apaga el pago de prueba y activa el invoice real) y, si se
-   cambia, `TRANSACTION_FEE_PERCENT` (por defecto 3.5).
+   cambia, `TRANSACTION_FEE_PERCENT` (por defecto 3.7).
 6. Etiquetas de club: cada producto propio de un club lleva la etiqueta del club en Shopify
    (`clubs.shopify_tag`, p. ej. `club:inter-detroit`). Los productos de TGF (medias, accesorios) no
    llevan etiqueta de club y no suman.
@@ -160,13 +160,13 @@ Cómo funciona el conector (`src/modules/shopify`):
   10 minutos antes de vencer (o al recibir un 401).
 - **Límites:** errores 429 y `THROTTLED` se reintentan con backoff exponencial (hasta 5 intentos).
 - **Draft orders (plan Basic):** al aprobar ("Approve & send payment link") se crea el draft order con
-  los productos al precio del club congelado + una línea "Transaction fee (3.5%)". Sin envío ni
+  los productos al precio del club congelado + una línea "Transaction fee (3.7%)". Sin envío ni
   impuestos (`taxExempt`). Las tallas enlazadas a una variante de Shopify usan la variante con
   `priceOverride`; las demás van como artículo personalizado. Shopify envía el invoice al club admin
   (o al contacto del pedido si el club no tiene admin). Al pagarse, el webhook pasa el pedido a Confirmed.
 - **Ventas en tienda por club:** cada pedido de la tienda se relee de Shopify y se reparte por la
   etiqueta de club de cada producto (precio pagado, sin impuestos ni envío, menos reembolsos;
-  cancelados = 0). Va a `individual_order_clubs` y suma en "Purchased this season". Desde
+  cancelados = 0). Va a `individual_order_clubs` y suma en "Purchased this season" y en la base del cashback. Desde
   Cashback, TGF puede importar las ventas pasadas desde una fecha.
 - **Webhooks:** HMAC sobre el cuerpo crudo → se guarda el evento primero (único por entrega y por
   evento) → respuesta 200 inmediata → procesamiento después de responder. Los datos más viejos

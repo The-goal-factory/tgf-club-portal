@@ -29,7 +29,7 @@ create policy "tgf admins manage individual_order_clubs" on public.individual_or
 create policy "club admins read their store sales" on public.individual_order_clubs
   for select to authenticated using (public.is_club_admin(club_id));
 
--- Shopify fee added to the invoice of a team order (3.5% of the products). Kept apart from
+-- Shopify fee added to the invoice of a team order (3.7% of the products). Kept apart from
 -- total: the cashback base is the products, never the fee.
 alter table public.team_orders add column if not exists transaction_fee numeric(10,2);
 
