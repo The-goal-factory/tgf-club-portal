@@ -62,7 +62,15 @@ export default async function ClubOverview() {
       <section className="totals" aria-label="Season totals">
         <div><div className="h">{teams.length}</div><p>Teams</p></div>
         <div><div className="h">{open}</div><p>Open orders</p></div>
-        <div><div className="h">{money(spend?.total ?? 0)}</div><p>Purchased this season</p></div>
+        <div>
+          <div className="h">{money(spend?.seasonTotal ?? 0)}</div>
+          <p>Purchased this season</p>
+          {(spend?.parentTotal ?? 0) > 0 && (
+            <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+              Team orders {money(spend?.total ?? 0)} · Store sales {money(spend?.parentTotal ?? 0)}
+            </p>
+          )}
+        </div>
         <div className="dark"><div className="h">{money(spend?.cashback ?? 0)}</div><p>Cashback earned ({spend?.cashbackPercent ?? 0}%)</p></div>
       </section>
 

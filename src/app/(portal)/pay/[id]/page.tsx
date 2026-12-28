@@ -55,13 +55,16 @@ export default async function PayPage({
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", borderTop: "1px solid var(--line)", paddingTop: 14 }}>
           <span className="muted">Order total</span>
-          <span className="stat"><span className="n">{money(p.total)}</span></span>
+          <span className="stat"><span className="n">{money(p.due)}</span></span>
+          {p.fee > 0 && (
+            <small className="muted">Products {money(p.total)} + transaction fee {money(p.fee)} · no shipping or taxes</small>
+          )}
         </div>
 
         {p.paidAt ? (
           <>
             <p style={{ margin: 0 }}>
-              <b>Paid {money(p.amountPaid ?? p.total)}</b> on {day(p.paidAt)}. Production has started; follow it from your order.
+              <b>Paid {money(p.amountPaid ?? p.due)}</b> on {day(p.paidAt)}. Production has started; follow it from your order.
             </p>
             <Link className="btn primary" href={back}>See order status</Link>
           </>
@@ -70,7 +73,7 @@ export default async function PayPage({
         ) : demo ? (
           <form action={payDemoAction} style={{ display: "grid", gap: 10 }}>
             <input type="hidden" name="orderId" value={p.id} />
-            <button className="btn primary" type="submit" style={{ padding: 14 }}>Complete test payment · {money(p.total)}</button>
+            <button className="btn primary" type="submit" style={{ padding: 14 }}>Complete test payment · {money(p.due)}</button>
             <small className="muted">
               This simulates the club paying. The order moves to Confirmed and production tracking starts.
             </small>

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { importStoreSales, syncStoreOrder } from "./storeSales";
 
 /**
  * Shopify webhooks: verification, storage (idempotent) and processing.
@@ -108,7 +109,7 @@ export async function processWebhook(topic: string, payload: unknown, triggeredA
     return String(data);
   }
 
-  if (topic === "orders/create" || topic === "orders/updated" || topic === "orders/paid") {
+  if (["orders/create", "orders/updated", "orders/paid", "orders/cancelled"].includes(topic)) {
     const o = payload as RestOrder;
     const orderGid = o.admin_graphql_api_id ?? `gid://shopify/Order/${o.id}`;
     const portalOrderId = o.note_attributes?.find((a) => a.name === "portal_order_id")?.value;
@@ -129,21 +130,17 @@ export async function processWebhook(topic: string, payload: unknown, triggeredA
       return String(data);
     }
 
-    const { data, error } = await db.rpc("upsert_individual_order", {
-      p: {
-        shopify_order_id: orderGid,
-        order_name: o.name,
-        customer_email: o.email ?? null,
-        total: o.total_price,
-        financial_status: o.financial_status,
-        fulfillment_status: o.fulfillment_status,
-        created_at: o.created_at,
-        updated_at: o.updated_at,
-        product_ids: (o.line_items ?? []).map((l) => l.product_id).filter((x): x is number => x != null),
-      },
-    });
-    if (error) throw error;
-    return String(data);
+    // A store order (parents, fans): re-read it from Shopify and split it by club tag
+    // (only each club's own products count; refunds and cancellations are netted).
+    return syncStoreOrder(db, orderGid);
+  }
+
+  if (topic === "refunds/create") {
+    const r = payload as { order_id?: number };
+    if (!r.order_id) return "ignored_refund";
+    const { data: team } = await db.from("team_orders").select("id").eq("shopify_order_id", `gid://shopify/Order/${r.order_id}`).maybeSingle();
+    if (team) return "team_order_refund"; // TGF handles refunds of team orders by hand
+    return syncStoreOrder(db, `gid://shopify/Order/${r.order_id}`);
   }
 
   if (topic === "fulfillments/create") {
@@ -191,4 +188,9 @@ export async function processPendingWebhooks(limit = 50): Promise<number> {
     .limit(limit);
   for (const row of data ?? []) await processStoredWebhook(row.id);
   return data?.length ?? 0;
+}
+
+/** TGF backfill of store sales (service role, like the webhooks). Callers check the TGF role. */
+export async function importStoreSalesSince(since: string) {
+  return importStoreSales(createAdminClient(), since);
 }

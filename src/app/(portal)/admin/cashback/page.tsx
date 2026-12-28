@@ -3,15 +3,16 @@ import { Notice } from "@/components/Notice";
 import { SpendBars, money } from "@/components/SpendBars";
 import { requireRole } from "@/modules/auth/session";
 import { getClubSpend } from "@/modules/analytics/spend";
-import { setCashbackAction } from "./actions";
+import { importStoreSalesAction, setCashbackAction } from "./actions";
 
 export default async function CashbackPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; count?: string }>;
 }) {
   await requireRole("tgf_admin");
-  const { ok, error } = await searchParams;
+  const { ok, error, count } = await searchParams;
+  const shopifyOn = process.env.PAYMENTS_MODE === "shopify";
   const clubs = await getClubSpend();
   const total = clubs.reduce((s, c) => s + c.total, 0);
   const owed = clubs.reduce((s, c) => s + c.cashback, 0);
@@ -24,10 +25,11 @@ export default async function CashbackPage({
         <h1>Cashback &amp; purchases</h1>
         <p className="muted">
           Approved team orders count toward each club&apos;s season cashback. Orders still in review or awaiting
-          payment show as in progress. Parent orders from the store are listed apart.
+          payment show as in progress. Store sales are what parents and fans bought in the Shopify store, counting
+          only the products tagged with each club&apos;s tag (club socks yes, TGF accessories no).
         </p>
       </div>
-      <Notice ok={ok} error={error} />
+      <Notice ok={ok} error={error} count={count} />
 
       <div className="grid">
         <div className="card stat"><div className="n">{money(total)}</div><span className="muted">Team purchases this season</span></div>
@@ -40,7 +42,7 @@ export default async function CashbackPage({
           <thead>
             <tr>
               <th>Club</th><th>Season</th><th className="r">Purchases</th><th className="r">In progress</th>
-              <th className="r">Parent orders</th><th>Cashback rate</th><th className="r">Cashback earned</th>
+              <th className="r">Store sales</th><th>Cashback rate</th><th className="r">Cashback earned</th>
             </tr>
           </thead>
           <tbody>
@@ -55,7 +57,7 @@ export default async function CashbackPage({
                 <td>{c.season?.name ?? "—"}</td>
                 <td className="r">{money(c.total)}<br /><small className="muted">{c.orders} orders</small></td>
                 <td className="r">{money(c.pipeline)}</td>
-                <td className="r">{money(c.parentTotal)}<br /><small className="muted">{c.parentOrders} orders</small></td>
+                <td className="r">{money(c.parentTotal)}<br /><small className="muted">{c.parentOrders} orders · tag {c.club.shopify_tag ?? "not set"}</small></td>
                 <td>
                   <form action={setCashbackAction} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <input type="hidden" name="clubId" value={c.club.id} />
@@ -71,6 +73,16 @@ export default async function CashbackPage({
           </tbody>
         </table>
       </div>
+
+      {shopifyOn && (
+        <form action={importStoreSalesAction} className="card" style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span><b>Import past store sales</b> <span className="muted">(new sales arrive on their own)</span></span>
+            <input className="input" type="date" name="since" required aria-label="Import store orders since" />
+          </label>
+          <button className="btn" type="submit">Import from Shopify</button>
+        </form>
+      )}
 
       <section style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <p className="eyebrow">Purchases by team</p>

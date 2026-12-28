@@ -6,12 +6,19 @@ import { createClient } from "@/lib/supabase/server";
  *
  * What counts toward cashback: team orders TGF has confirmed (paid or approved for production)
  * and everything after it. Orders sent but not yet approved or paid are shown as "in progress"
- * and do not count yet. Parent orders from the Shopify store are shown apart, not in the base.
+ * and do not count yet. Store sales (parents and fans buying the club's products in the Shopify
+ * store) are counted per club from individual_order_clubs: only that club's tagged products, net
+ * of discounts and refunds. They are shown apart and add to the season total; whether they also
+ * earn cashback is STORE_SALES_EARN_CASHBACK (TGF's decision, off until confirmed).
  * An order belongs to the season of its team (teams are created per season), so orders placed
  * before the season starts still count for it.
  */
 export const COUNTED_STATUSES = ["confirmed", "in_production", "quality_control", "shipped", "delivered"];
 export const PIPELINE_STATUSES = ["club_review", "submitted", "payment_pending"];
+/** Store sales statuses that count (paid, with or without a partial refund already netted). */
+const STORE_COUNTED = ["paid", "partially_refunded"];
+/** Whether store sales add to the cashback base. Off until TGF confirms. */
+export const STORE_SALES_EARN_CASHBACK = false;
 
 export type TeamSpend = { teamId: string; name: string; total: number; orders: number; pipeline: number };
 
@@ -22,6 +29,7 @@ export type ClubSpend = {
     short_name: string | null;
     color: string | null;
     logo_url: string | null;
+    shopify_tag: string | null;
   };
   season: { id: string; name: string } | null;
   cashbackPercent: number;
@@ -30,8 +38,11 @@ export type ClubSpend = {
   orders: number;
   /** Sent or awaiting payment: not counted yet. */
   pipeline: number;
+  /** Store sales of the club's own products (net). */
   parentTotal: number;
   parentOrders: number;
+  /** Team orders + store sales. */
+  seasonTotal: number;
   cashback: number;
   teams: TeamSpend[];
 };
@@ -42,7 +53,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export async function getClubSpend(opts: { clubId?: string } = {}): Promise<ClubSpend[]> {
   const supabase = await createClient();
 
-  let clubsQ = supabase.from("clubs").select("id, name, short_name, color, logo_url, cashback_percent").order("name");
+  let clubsQ = supabase.from("clubs").select("id, name, short_name, color, logo_url, cashback_percent, shopify_tag").order("name");
   if (opts.clubId) clubsQ = clubsQ.eq("id", opts.clubId);
   const { data: clubs, error } = await clubsQ;
   if (error) throw error;
@@ -53,7 +64,7 @@ export async function getClubSpend(opts: { clubId?: string } = {}): Promise<Club
     supabase.from("seasons").select("id, club_id, name, starts_on, ends_on").eq("is_current", true).in("club_id", ids),
     supabase.from("teams").select("id, club_id, season_id, name").in("club_id", ids).order("name"),
     supabase.from("team_orders").select("id, club_id, team_id, season_id, status, total").in("club_id", ids),
-    supabase.from("individual_orders").select("club_id, total, financial_status, created_at").in("club_id", ids),
+    supabase.from("individual_order_clubs").select("club_id, amount, financial_status, ordered_at").in("club_id", ids),
   ]);
 
   return clubs.map((club) => {
@@ -86,22 +97,24 @@ export async function getClubSpend(opts: { clubId?: string } = {}): Promise<Club
     const paidParents = (parents ?? []).filter(
       (p) =>
         p.club_id === club.id &&
-        ["paid", "partially_refunded"].includes(String(p.financial_status ?? "")) &&
-        (!season?.starts_on || String(p.created_at) >= season.starts_on) &&
-        (!season?.ends_on || String(p.created_at).slice(0, 10) <= season.ends_on),
+        STORE_COUNTED.includes(String(p.financial_status ?? "")) &&
+        (!season?.starts_on || String(p.ordered_at) >= season.starts_on) &&
+        (!season?.ends_on || String(p.ordered_at).slice(0, 10) <= season.ends_on),
     );
+    const storeTotal = round2(paidParents.reduce((s, p) => s + Number(p.amount ?? 0), 0));
     const pct = Number(club.cashback_percent ?? 0);
 
     return {
-      club: { id: club.id, name: club.name, short_name: club.short_name, color: club.color, logo_url: club.logo_url },
+      club: { id: club.id, name: club.name, short_name: club.short_name, color: club.color, logo_url: club.logo_url, shopify_tag: club.shopify_tag ?? null },
       season: season ? { id: season.id, name: season.name } : null,
       cashbackPercent: pct,
       total,
       orders: counted.length,
       pipeline,
-      parentTotal: round2(paidParents.reduce((s, p) => s + Number(p.total ?? 0), 0)),
+      parentTotal: storeTotal,
       parentOrders: paidParents.length,
-      cashback: round2((total * pct) / 100),
+      seasonTotal: round2(total + storeTotal),
+      cashback: round2(((STORE_SALES_EARN_CASHBACK ? total + storeTotal : total) * pct) / 100),
       teams: teamRows.sort((a, b) => b.total - a.total),
     };
   });

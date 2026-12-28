@@ -11,13 +11,29 @@ import { createDraftOrderForTeamOrder, type DraftOrderResult } from "@/modules/s
 
 /**
  * TGF moves an order to its next status from the review page: approve (confirmed), ask for
- * changes, reject, and the production steps. Approving here does not invoice through Shopify;
- * until the Shopify app is installed TGF invoices as it does today.
+ * changes, reject, and the production steps. "Approve & send payment link" creates the Shopify
+ * invoice (draft order) when PAYMENTS_MODE=shopify; otherwise it uses the portal's test checkout.
  */
 export async function moveOrderAction(formData: FormData) {
   const session = await requireRole("tgf_admin");
   const orderId = String(formData.get("orderId") ?? "");
   const to = String(formData.get("to") ?? "");
+  if (to === "payment_pending" && process.env.PAYMENTS_MODE === "shopify") {
+    const base = `/admin/orders/${encodeURIComponent(orderId)}`;
+    let r: DraftOrderResult;
+    try {
+      r = await approveWithInvoice(orderId);
+    } catch (e) {
+      redirect(`${base}?error=${encodeURIComponent(`Shopify: ${e instanceof Error ? e.message : "could not create the invoice"}`)}`);
+    }
+    if (!r.ok) {
+      const msg = "failures" in r
+        ? `Shopify no longer has: ${r.failures.map((f) => `${f.product}${f.size ? ` ${f.size}` : ""}`).join(", ")}. Nothing was sent.`
+        : r.error;
+      redirect(`${base}?error=${encodeURIComponent(msg)}`);
+    }
+    redirect(`${base}?ok=${r.invoiceSent ? "status_payment_pending_shopify" : "status_payment_pending_noemail"}`);
+  }
   const result = await moveOrder(session.userId, {
     orderId,
     to,
@@ -42,9 +58,12 @@ export async function approveWithInvoice(orderId: string): Promise<DraftOrderRes
   if (!parsed.success) return { ok: false, error: "Invalid order id" };
 
   const supabase = await createClient(); // runs as the TGF user: RLS still applies
-  const { data: order } = await supabase.from("team_orders").select("status").eq("id", orderId).single();
+  const { data: order } = await supabase.from("team_orders").select("status, shopify_draft_order_id").eq("id", orderId).single();
   if (!order || !canTgfMove(order.status as OrderStatus, "payment_pending")) {
     return { ok: false, error: "Only submitted orders can be approved" };
+  }
+  if (order.shopify_draft_order_id) {
+    return { ok: false, error: "This order already has a Shopify invoice. Open it in Shopify to resend it." };
   }
 
   const result = await createDraftOrderForTeamOrder(supabase, orderId, { sendInvoice: true });
@@ -55,6 +74,9 @@ export async function approveWithInvoice(orderId: string): Promise<DraftOrderRes
     .update({
       status: "payment_pending",
       payment_method: "invoice",
+      payment_status: "unpaid",
+      transaction_fee: result.fee,
+      tgf_comment: null,
       shopify_draft_order_id: result.draftOrderId,
       invoice_url: result.invoiceUrl,
       invoice_sent_at: result.invoiceSent ? new Date().toISOString() : null,

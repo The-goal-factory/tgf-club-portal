@@ -19,7 +19,12 @@ export type PaymentView = {
   number: number;
   title: string;
   status: string;
+  /** Products (the cashback base). */
   total: number;
+  /** Transaction fee added to the invoice (0 if none). */
+  fee: number;
+  /** What the club pays: products + fee. */
+  due: number;
   club: { name: string; short_name: string | null; color: string | null; logo_url: string | null } | null;
   team: string | null;
   invoiceUrl: string | null;
@@ -35,12 +40,12 @@ export async function getPayment(orderId: string): Promise<PaymentView | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("team_orders")
-    .select("id, order_number, title, status, total, invoice_url, invoice_sent_at, payment_status, paid_at, amount_paid, club:clubs(name, short_name, color, logo_url), team:teams(name)")
+    .select("id, order_number, title, status, total, transaction_fee, invoice_url, invoice_sent_at, payment_status, paid_at, amount_paid, club:clubs(name, short_name, color, logo_url), team:teams(name)")
     .eq("id", orderId)
     .maybeSingle();
   if (!data) return null;
   const o = data as unknown as {
-    id: string; order_number: number; title: string; status: string; total: number;
+    id: string; order_number: number; title: string; status: string; total: number; transaction_fee: number | null;
     invoice_url: string | null; invoice_sent_at: string | null; payment_status: string | null;
     paid_at: string | null; amount_paid: number | null;
     club: PaymentView["club"]; team: { name: string } | null;
@@ -51,6 +56,8 @@ export async function getPayment(orderId: string): Promise<PaymentView | null> {
     title: o.title,
     status: o.status,
     total: Number(o.total),
+    fee: Number(o.transaction_fee ?? 0),
+    due: Math.round((Number(o.total) + Number(o.transaction_fee ?? 0)) * 100) / 100,
     club: o.club,
     team: o.team?.name ?? null,
     invoiceUrl: o.invoice_url,
@@ -94,7 +101,7 @@ export async function completeDemoPayment(orderId: string): Promise<{ ok: true }
       status: "confirmed",
       payment_status: "paid",
       paid_at: now,
-      amount_paid: order.total,
+      amount_paid: order.due,
       // Production (and its tracking) starts when the order is paid.
       approved_at: now,
     })

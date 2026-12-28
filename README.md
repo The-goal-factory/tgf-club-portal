@@ -146,16 +146,28 @@ Shopify ya no permite crear apps desde el admin de la tienda; se crean en el **D
 3. Copia el **Client ID** y el **Client secret** a `SHOPIFY_CLIENT_ID` y `SHOPIFY_CLIENT_SECRET`
    (el client secret también va en `SHOPIFY_WEBHOOK_SECRET`).
 4. Webhooks hacia `https://<dominio>/api/webhooks/shopify`: `products/create`, `products/update`,
-   `products/delete`, `orders/create`, `orders/updated`, `orders/paid`, `fulfillments/create`.
+   `products/delete`, `orders/create`, `orders/updated`, `orders/paid`, `orders/cancelled`,
+   `refunds/create`, `fulfillments/create`.
+5. En Vercel: `PAYMENTS_MODE=shopify` (apaga el pago de prueba y activa el invoice real) y, si se
+   cambia, `TRANSACTION_FEE_PERCENT` (por defecto 3.5).
+6. Etiquetas de club: cada producto propio de un club lleva la etiqueta del club en Shopify
+   (`clubs.shopify_tag`, p. ej. `club:inter-detroit`). Los productos de TGF (medias, accesorios) no
+   llevan etiqueta de club y no suman.
 
 Cómo funciona el conector (`src/modules/shopify`):
 
 - **Token:** client credentials grant; dura 24 h, se guarda en memoria del servidor y se renueva
   10 minutos antes de vencer (o al recibir un 401).
 - **Límites:** errores 429 y `THROTTLED` se reintentan con backoff exponencial (hasta 5 intentos).
-- **Draft orders:** cada línea usa la variante real con `priceOverride` = precio del club congelado.
-  Antes de crear nada se verifica que todas las variantes existan; si alguna no, no se crea el draft
-  y TGF ve qué líneas fallaron.
+- **Draft orders (plan Basic):** al aprobar ("Approve & send payment link") se crea el draft order con
+  los productos al precio del club congelado + una línea "Transaction fee (3.5%)". Sin envío ni
+  impuestos (`taxExempt`). Las tallas enlazadas a una variante de Shopify usan la variante con
+  `priceOverride`; las demás van como artículo personalizado. Shopify envía el invoice al club admin
+  (o al contacto del pedido si el club no tiene admin). Al pagarse, el webhook pasa el pedido a Confirmed.
+- **Ventas en tienda por club:** cada pedido de la tienda se relee de Shopify y se reparte por la
+  etiqueta de club de cada producto (precio pagado, sin impuestos ni envío, menos reembolsos;
+  cancelados = 0). Va a `individual_order_clubs` y suma en "Purchased this season". Desde
+  Cashback, TGF puede importar las ventas pasadas desde una fecha.
 - **Webhooks:** HMAC sobre el cuerpo crudo → se guarda el evento primero (único por entrega y por
   evento) → respuesta 200 inmediata → procesamiento después de responder. Los datos más viejos
   nunca pisan a los nuevos (se compara `updated_at`). Productos borrados en Shopify se marcan con
