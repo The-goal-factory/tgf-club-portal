@@ -22,6 +22,8 @@ const OK_MESSAGES: Record<string, string> = {
   order_deleted: "Draft deleted.",
   status_confirmed: "Order approved. Export it for the factory when you're ready.",
   status_payment_pending: "Order approved and payment link sent. The club sees a Pay now button.",
+  status_payment_pending_shopify: "Order approved. Shopify emailed the invoice (products + transaction fee) to the club admin, and the club sees a Pay now button.",
+  status_payment_pending_noemail: "Order approved and the Shopify invoice was created, but the email was not sent. Send it from the draft order in Shopify.",
   reordered: "New draft copied from your earlier order at today's prices. Check the sizes (players grow!) and send it.",
   payment_done: "Payment received. The order is confirmed and production has started.",
   status_changes_requested: "Sent back to the coach with your comment.",
@@ -55,6 +57,14 @@ export function Notice({ ok, error, count }: { ok?: string; error?: string; coun
     return (
       <p className="card" role="status">
         {count} {count === "1" ? "player" : "players"} imported.
+      </p>
+    );
+  }
+  if (ok === "store_imported" && count) {
+    return (
+      <p className="card" role="status">
+        Store sales imported: {count} Shopify {count === "1" ? "order" : "orders"} checked. Only products tagged with a
+        club&apos;s tag count toward that club.
       </p>
     );
   }

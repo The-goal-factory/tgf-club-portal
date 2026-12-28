@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { SIZE_ORDER } from "@/modules/catalog/admin";
 import { buildXlsx, colName, type Cell, type Sheet } from "@/lib/xlsx";
 import { canTgfMove, STATUS_LABEL, type OrderStatus } from "./status";
+import { transactionFeePercent } from "@/modules/shopify/fee";
 
 /**
  * TGF review of team orders (Phase 7): read an order with everything the factory needs,
@@ -245,13 +246,15 @@ export async function moveOrder(userId: string, raw: unknown): Promise<Result> {
     // Values must match the team_orders check constraints.
     patch.payment_status = "unpaid";
     patch.payment_method = "invoice";
+    const { data: t } = await supabase.from("team_orders").select("total").eq("id", v.orderId).maybeSingle();
+    patch.transaction_fee = Math.round(Number(t?.total ?? 0) * transactionFeePercent()) / 100;
   }
   if (from === "payment_pending" && v.to === "confirmed") {
     // TGF marks it paid by hand (paid outside the portal).
-    const { data: t } = await supabase.from("team_orders").select("total").eq("id", v.orderId).maybeSingle();
+    const { data: t } = await supabase.from("team_orders").select("total, transaction_fee").eq("id", v.orderId).maybeSingle();
     patch.payment_status = "paid";
     patch.paid_at = now;
-    patch.amount_paid = Number(t?.total ?? 0);
+    patch.amount_paid = Number(t?.total ?? 0) + Number(t?.transaction_fee ?? 0);
   }
   if (v.to === "shipped" && v.tracking) patch.tracking_number = v.tracking;
 

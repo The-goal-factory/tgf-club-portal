@@ -69,7 +69,7 @@ export default async function ClubOrderPage({
         </div>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           {payment?.paidAt && (
-            <span className="chip chip--ok"><Icon name="check" />Paid {money(payment.amountPaid ?? payment.total)} · {shortDay(payment.paidAt)}</span>
+            <span className="chip chip--ok"><Icon name="check" />Paid {money(payment.amountPaid ?? payment.due)} · {shortDay(payment.paidAt)}</span>
           )}
           <StatusPill status={order.status} />
           {["draft", "changes_requested", "club_review"].includes(order.status) ? (
@@ -114,7 +114,7 @@ export default async function ClubOrderPage({
         <div className="notice">
           <Icon name="card" />
           <div className="grow" style={{ minWidth: 220 }}>
-            <strong>Approved by The Goal Factory. Pay {money(payment.total)} to start production.</strong>
+            <strong>Approved by The Goal Factory. Pay {money(payment.due)} to start production{payment.fee > 0 ? ` (includes ${money(payment.fee)} transaction fee)` : ""}.</strong>
             <div style={{ fontSize: 13 }}>Production starts once the payment is received.</div>
           </div>
           <a className="btn btn--primary" href={payment.invoiceUrl}>Pay now</a>

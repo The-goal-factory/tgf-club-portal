@@ -132,7 +132,7 @@ export default async function OrderPage({
           <div>
             <p className="eyebrow">Approved by The Goal Factory</p>
             <h2 style={{ margin: "4px 0" }}>
-              {showPrices ? `Pay $${payment.total.toLocaleString("en-US", { minimumFractionDigits: 2 })} to start production` : "Pay to start production"}
+              {showPrices ? `Pay $${payment.due.toLocaleString("en-US", { minimumFractionDigits: 2 })} to start production` : "Pay to start production"}
             </h2>
             <p className="muted" style={{ margin: 0 }}>Production and delivery dates start counting once the payment is received.</p>
           </div>

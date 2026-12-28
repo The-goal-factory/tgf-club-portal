@@ -481,4 +481,35 @@ select from tests.ok((select count(*) from public.club_catalog_items where not a
                      'coach B does not see deactivated products of another club');
 reset role;
 
+-- Store sales by club: a club admin reads only its own club's share; nobody else writes ------
+insert into public.individual_orders (shopify_order_id, club_id, order_name, total, financial_status, created_at)
+values ('gid://shopify/Order/9001', '11111111-0000-0000-0000-000000000001', '#9001', 120, 'paid', now());
+insert into public.individual_order_clubs (shopify_order_id, club_id, amount, items, financial_status, ordered_at) values
+  ('gid://shopify/Order/9001', '11111111-0000-0000-0000-000000000001', 80, 2, 'paid', now()),
+  ('gid://shopify/Order/9001', '11111111-0000-0000-0000-000000000002', 25, 1, 'paid', now());
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.ok((select coalesce(sum(amount), 0) = 80 from public.individual_order_clubs),
+                     'club admin sees only its own club share of a mixed store order');
+select from tests.denied($$insert into public.individual_order_clubs (shopify_order_id, club_id, amount)
+                          values ('gid://shopify/Order/9001', '11111111-0000-0000-0000-000000000001', 999)$$,
+                         'club admin cannot write store sales');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000003', false);
+select from tests.ok((select count(*) = 0 from public.individual_order_clubs), 'coaches do not see store sales');
+reset role;
+
+-- Only TGF sets the transaction fee --------------------------------------------------------
+insert into public.team_orders (id, title, club_id, team_id, created_by, status) values
+  ('77777777-0000-0000-0000-0000000000fe', 'York fee test', '11111111-0000-0000-0000-000000000001',
+   '33333333-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000002', 'draft');
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.denied($$update public.team_orders set transaction_fee = 0 where id = '77777777-0000-0000-0000-0000000000fe'$$,
+                         'club admin cannot change the transaction fee');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+update public.team_orders set transaction_fee = 4.2 where id = '77777777-0000-0000-0000-0000000000fe';
+select from tests.ok((select transaction_fee = 4.2 from public.team_orders where id = '77777777-0000-0000-0000-0000000000fe'),
+                     'TGF sets the transaction fee');
+reset role;
+
 \echo 'All RLS tests passed'

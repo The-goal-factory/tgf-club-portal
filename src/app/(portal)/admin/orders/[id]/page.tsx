@@ -101,7 +101,7 @@ export default async function AdminOrderPage({
           <div>
             <p className="eyebrow" style={{ margin: 0 }}>Payment</p>
             {payment.paidAt ? (
-              <div><b>Paid</b> · {money(payment.amountPaid ?? order.total)} on {day(payment.paidAt)}</div>
+              <div><b>Paid</b> · {money(payment.amountPaid ?? payment.due)} on {day(payment.paidAt)}</div>
             ) : (
               <div><b>Payment link sent</b> {payment.invoiceSentAt ? `on ${day(payment.invoiceSentAt)}` : ""} · waiting for the club to pay {money(order.total)}</div>
             )}
