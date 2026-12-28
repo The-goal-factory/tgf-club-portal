@@ -135,6 +135,11 @@ Un proyecto **Free** se pausa tras **7 días sin actividad**. Un proyecto pausad
 3. **Deploy**. Cada `git push` a `main` vuelve a desplegar.
 4. `vercel.json` registra un Cron diario que reintenta webhooks pendientes (`/api/cron/webhooks`).
 
+## Hosting
+
+El proyecto de Vercel está en el equipo **TGF** (Pro) de The Goal Factory, conectado a este repo
+(rama `main` = producción). Supabase pasa a la organización de TGF.
+
 ## 4. Shopify
 
 Shopify ya no permite crear apps desde el admin de la tienda; se crean en el **Dev Dashboard**
