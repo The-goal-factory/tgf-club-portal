@@ -60,6 +60,13 @@ export function Notice({ ok, error, count }: { ok?: string; error?: string; coun
       </p>
     );
   }
+  if (ok === "shopify_connected") {
+    return (
+      <p className="card" role="status">
+        Shopify connected. {count && count !== "0" ? `${count} webhooks registered or moved to this portal.` : "All webhooks were already in place."}
+      </p>
+    );
+  }
   if (ok === "store_imported" && count) {
     return (
       <p className="card" role="status">
