@@ -14,7 +14,7 @@ export default async function CashbackPage({
   const { ok, error, count } = await searchParams;
   const shopifyOn = process.env.PAYMENTS_MODE === "shopify";
   const clubs = await getClubSpend();
-  const total = clubs.reduce((s, c) => s + c.total, 0);
+  const total = clubs.reduce((s, c) => s + c.seasonTotal, 0);
   const owed = clubs.reduce((s, c) => s + c.cashback, 0);
   const pipeline = clubs.reduce((s, c) => s + c.pipeline, 0);
 
@@ -24,7 +24,7 @@ export default async function CashbackPage({
         <p className="eyebrow">Current season</p>
         <h1>Cashback &amp; purchases</h1>
         <p className="muted">
-          Approved team orders count toward each club&apos;s season cashback. Orders still in review or awaiting
+          Approved team orders and the club&apos;s store sales count toward each club&apos;s season cashback. Orders still in review or awaiting
           payment show as in progress. Store sales are what parents and fans bought in the Shopify store, counting
           only the products tagged with each club&apos;s tag (club socks yes, TGF accessories no).
         </p>
@@ -32,7 +32,7 @@ export default async function CashbackPage({
       <Notice ok={ok} error={error} count={count} />
 
       <div className="grid">
-        <div className="card stat"><div className="n">{money(total)}</div><span className="muted">Team purchases this season</span></div>
+        <div className="card stat"><div className="n">{money(total)}</div><span className="muted">Purchases this season (team orders + store)</span></div>
         <div className="card stat"><div className="n">{money(owed)}</div><span className="muted">Cashback earned by clubs</span></div>
         <div className="card stat"><div className="n">{money(pipeline)}</div><span className="muted">In progress (not counted yet)</span></div>
       </div>
@@ -55,7 +55,7 @@ export default async function CashbackPage({
                   </div>
                 </td>
                 <td>{c.season?.name ?? "—"}</td>
-                <td className="r">{money(c.total)}<br /><small className="muted">{c.orders} orders</small></td>
+                <td className="r">{money(c.seasonTotal)}<br /><small className="muted">{c.orders} team orders</small></td>
                 <td className="r">{money(c.pipeline)}</td>
                 <td className="r">{money(c.parentTotal)}<br /><small className="muted">{c.parentOrders} orders · tag {c.club.shopify_tag ?? "not set"}</small></td>
                 <td>

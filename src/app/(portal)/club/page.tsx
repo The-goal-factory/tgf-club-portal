@@ -67,7 +67,7 @@ export default async function ClubOverview() {
           <p>Purchased this season</p>
           {(spend?.parentTotal ?? 0) > 0 && (
             <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              Team orders {money(spend?.total ?? 0)} · Store sales {money(spend?.parentTotal ?? 0)}
+              Team orders {money(spend?.total ?? 0)} · Store sales {money(spend?.parentTotal ?? 0)} · both earn cashback
             </p>
           )}
         </div>

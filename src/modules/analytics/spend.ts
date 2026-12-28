@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
  * and do not count yet. Store sales (parents and fans buying the club's products in the Shopify
  * store) are counted per club from individual_order_clubs: only that club's tagged products, net
  * of discounts and refunds. They are shown apart and add to the season total; whether they also
- * earn cashback is STORE_SALES_EARN_CASHBACK (TGF's decision, off until confirmed).
+ * earn cashback too (STORE_SALES_EARN_CASHBACK, confirmed by TGF).
  * An order belongs to the season of its team (teams are created per season), so orders placed
  * before the season starts still count for it.
  */
@@ -17,8 +17,8 @@ export const COUNTED_STATUSES = ["confirmed", "in_production", "quality_control"
 export const PIPELINE_STATUSES = ["club_review", "submitted", "payment_pending"];
 /** Store sales statuses that count (paid, with or without a partial refund already netted). */
 const STORE_COUNTED = ["paid", "partially_refunded"];
-/** Whether store sales add to the cashback base. Off until TGF confirms. */
-export const STORE_SALES_EARN_CASHBACK = false;
+/** Store sales add to the cashback base (confirmed by TGF, Dec 2026). */
+export const STORE_SALES_EARN_CASHBACK = true;
 
 export type TeamSpend = { teamId: string; name: string; total: number; orders: number; pipeline: number };
 
