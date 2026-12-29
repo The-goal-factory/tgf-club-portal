@@ -29,9 +29,26 @@ export class ShopifyError extends Error {
 }
 
 function env(name: string): string {
-  const v = process.env[name];
+  const v = process.env[name]?.trim();
   if (!v) throw new ShopifyError(`${name} is not set`);
   return v;
+}
+
+/** "https://x.myshopify.com/" or "x.myshopify.com " → "x.myshopify.com". */
+export function storeDomain(): string {
+  return env("SHOPIFY_STORE_DOMAIN").replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
+}
+
+/** Shopify's own reason for a failed token request, without echoing any credential. */
+function tokenErrorReason(body: string): string {
+  try {
+    const j = JSON.parse(body) as { error?: string; error_description?: string; errors?: unknown };
+    const parts = [j.error, j.error_description, typeof j.errors === "string" ? j.errors : null].filter(Boolean);
+    if (parts.length) return parts.join(": ").slice(0, 200);
+  } catch {
+    /* not JSON */
+  }
+  return body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,7 +60,7 @@ function backoff(attempt: number, retryAfterSeconds?: number | null): number {
 }
 
 async function requestToken(): Promise<string> {
-  const res = await fetch(`https://${env("SHOPIFY_STORE_DOMAIN")}/admin/oauth/access_token`, {
+  const res = await fetch(`https://${storeDomain()}/admin/oauth/access_token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body: new URLSearchParams({
@@ -53,7 +70,10 @@ async function requestToken(): Promise<string> {
     }),
     cache: "no-store",
   });
-  if (!res.ok) throw new ShopifyError(`Shopify token request failed: ${res.status}`, await res.text());
+  if (!res.ok) {
+    const reason = tokenErrorReason(await res.text());
+    throw new ShopifyError(`Shopify token request failed: ${res.status}${reason ? ` (${reason})` : ""} · store ${storeDomain()}`);
+  }
 
   const data = (await res.json()) as { access_token: string; expires_in?: number };
   cached = { value: data.access_token, expiresAt: Date.now() + (data.expires_in ?? 86_399) * 1000 };
@@ -75,7 +95,7 @@ type GraphQLError = { message: string; extensions?: { code?: string } };
 
 export async function shopifyGraphQL<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
   const version = process.env.SHOPIFY_API_VERSION ?? "2026-10";
-  const url = `https://${env("SHOPIFY_STORE_DOMAIN")}/admin/api/${version}/graphql.json`;
+  const url = `https://${storeDomain()}/admin/api/${version}/graphql.json`;
   let refreshedAfter401 = false;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
