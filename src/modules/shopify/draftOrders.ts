@@ -93,6 +93,13 @@ async function clubAdminEmail(supabase: SupabaseClient, clubId: string): Promise
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
+/** Youth sizes first, then adult, smallest to largest; anything else after. */
+const SIZE_ORDER = ["YXS", "YS", "YM", "YL", "YXL", "AXS", "AS", "AM", "AL", "AXL", "A2XL", "A3XL", "XS", "S", "M", "L", "XL", "2XL", "XXL", "3XL"];
+function sizeRank(size: string): number {
+  const i = SIZE_ORDER.indexOf(size.toUpperCase().replace(/\s+/g, ""));
+  return i === -1 ? 100 : i;
+}
+
 export async function createDraftOrderForTeamOrder(
   supabase: SupabaseClient,
   orderId: string,
@@ -113,7 +120,7 @@ export async function createDraftOrderForTeamOrder(
   const lines = (rows ?? []) as unknown as LineRow[];
   if (!lines.length) return { ok: false, error: "The order has no lines" };
 
-  // 1. Linked variants must still exist in Shopify; unlinked lines go in as custom items.
+  // 1. Sanity check: sizes linked to a Shopify variant must still exist there (catalog drift).
   const linked = lines.filter((l) => l.variant?.shopify_variant_id && !l.variant.deleted_at);
   const missing = await findMissingVariants([...new Set(linked.map((l) => variantGid(l.variant!.shopify_variant_id!)))]);
   const failures: LineFailure[] = linked
@@ -127,20 +134,25 @@ export async function createDraftOrderForTeamOrder(
     }));
   if (failures.length) return { ok: false, failures };
 
-  // 2. Group by product + size + frozen club price, so the invoice stays readable ("Home Jersey · YL × 6").
+  // 2. One invoice line per product (and frozen club price): "PIN Track Jacket · 22 pcs" for the
+  //    product subtotal, with the size breakdown and unit price as line details. A team order of
+  //    180 pieces then reads as a handful of lines instead of one line per size.
   const currencyCode = opts.currencyCode ?? "USD";
-  type Group = { variantId: string | null; title: string; quantity: number; price: number };
+  type Group = { title: string; pieces: number; price: number; sizes: Map<string, number> };
   const groups = new Map<string, Group>();
   for (const l of lines) {
     const price = Number(l.unit_price);
-    const variantId = l.variant?.shopify_variant_id && !l.variant.deleted_at ? variantGid(l.variant.shopify_variant_id) : null;
-    const title = [l.variant?.product?.title ?? "Team item", l.variant?.size].filter(Boolean).join(" · ");
-    const key = `${variantId ?? title}|${price.toFixed(2)}`;
-    const g = groups.get(key) ?? { variantId, title, quantity: 0, price };
-    g.quantity += l.quantity;
+    const title = l.variant?.product?.title ?? "Team item";
+    const key = `${title}|${price.toFixed(2)}`;
+    const g = groups.get(key) ?? { title, pieces: 0, price, sizes: new Map<string, number>() };
+    g.pieces += l.quantity;
+    const size = l.variant?.size ?? "One size";
+    g.sizes.set(size, (g.sizes.get(size) ?? 0) + l.quantity);
     groups.set(key, g);
   }
-  const subtotal = round2([...groups.values()].reduce((s, g) => s + g.price * g.quantity, 0));
+  const sizeList = (sizes: Map<string, number>) =>
+    [...sizes.entries()].sort((x, y) => sizeRank(x[0]) - sizeRank(y[0])).map(([sz, q]) => `${sz} ×${q}`).join(", ");
+  const subtotal = round2([...groups.values()].reduce((s, g) => s + g.price * g.pieces, 0));
   if (subtotal <= 0) return { ok: false, error: "The order total is 0" };
   const feePercent = transactionFeePercent();
   const fee = round2((subtotal * feePercent) / 100);
@@ -160,11 +172,17 @@ export async function createDraftOrderForTeamOrder(
       { key: "portal_order_number", value: orderRef },
     ],
     lineItems: [
-      ...[...groups.values()].map((g) =>
-        g.variantId
-          ? { variantId: g.variantId, quantity: g.quantity, priceOverride: money(g.price) }
-          : { title: g.title, quantity: g.quantity, originalUnitPriceWithCurrency: money(g.price), taxable: false, requiresShipping: false },
-      ),
+      ...[...groups.values()].map((g) => ({
+        title: `${g.title} · ${g.pieces} ${g.pieces === 1 ? "pc" : "pcs"}`,
+        quantity: 1,
+        originalUnitPriceWithCurrency: money(round2(g.price * g.pieces)),
+        taxable: false,
+        requiresShipping: false,
+        customAttributes: [
+          { key: "Sizes", value: sizeList(g.sizes) },
+          { key: "Unit price", value: `$${g.price.toFixed(2)}` },
+        ],
+      })),
       ...(fee > 0
         ? [{ title: `Transaction fee (${feePercent}%)`, quantity: 1, originalUnitPriceWithCurrency: money(fee), taxable: false, requiresShipping: false }]
         : []),
