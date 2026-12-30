@@ -23,6 +23,7 @@ const NAV: Record<Role, Item[]> = {
   coach: [
     { href: "/coach", label: "Dashboard", short: "Home", icon: "home" },
     { href: "/coach/roster", label: "Team roster", short: "Roster", icon: "users" },
+    { href: "/coach/status", label: "Player status", short: "Status", icon: "check" },
     { href: "/coach/orders", label: "Orders", short: "Orders", icon: "list" },
     { href: "/coach/products", label: "Club products", short: "Products", icon: "shirt" },
   ],
@@ -32,6 +33,7 @@ const NAV: Record<Role, Item[]> = {
     { href: "/club/orders", label: "Team orders", short: "Orders", icon: "list" },
     { href: "/coach/orders/new", label: "New order", short: "New", icon: "plus" },
     { href: "/coach/roster", label: "Rosters", short: "Rosters", icon: "edit" },
+    { href: "/coach/status", label: "Player status", short: "Status", icon: "check" },
     { href: "/coach/products", label: "Club products", short: "Products", icon: "shirt" },
     { href: "/club/coaches", label: "Coaches", short: "Coaches", icon: "users" },
   ],
