@@ -20,7 +20,6 @@ type Money = { shopMoney: { amount: string } };
 type OrderNode = {
   id: string;
   name: string;
-  email: string | null;
   createdAt: string;
   updatedAt: string;
   cancelledAt: string | null;
@@ -41,7 +40,7 @@ type OrderNode = {
 };
 
 const ORDER_FIELDS = /* GraphQL */ `
-  id name email createdAt updatedAt cancelledAt displayFinancialStatus displayFulfillmentStatus
+  id name createdAt updatedAt cancelledAt displayFinancialStatus displayFulfillmentStatus
   totalPriceSet { shopMoney { amount } }
   customAttributes { key value }
   lineItems(first: 100) {
@@ -120,7 +119,8 @@ async function saveOrder(db: SupabaseClient, order: OrderNode, tags: Map<string,
       shopify_order_id: order.id,
       club_id: mainClub,
       order_name: order.name,
-      customer_email: order.email,
+      // The buyer's email is protected customer data (level 2): not available on the Basic plan.
+      customer_email: null,
       total: n(order.totalPriceSet),
       financial_status: status,
       fulfillment_status: order.displayFulfillmentStatus?.toLowerCase() ?? null,

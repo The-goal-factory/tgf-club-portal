@@ -123,7 +123,10 @@ export async function shopifyGraphQL<T>(query: string, variables?: Record<string
       await sleep(backoff(attempt));
       continue;
     }
-    if (json.errors?.length) throw new ShopifyError("Shopify GraphQL errors", json.errors);
+    if (json.errors?.length) {
+      const msg = json.errors.map((e) => e.message).filter(Boolean).join("; ").slice(0, 300);
+      throw new ShopifyError(`Shopify GraphQL errors${msg ? `: ${msg}` : ""}`, json.errors);
+    }
     return json.data as T;
   }
   throw new ShopifyError(`Shopify request still throttled after ${MAX_ATTEMPTS} attempts`);
