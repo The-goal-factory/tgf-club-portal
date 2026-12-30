@@ -12,6 +12,8 @@ import type { OrderStatus } from "@/modules/orders/status";
  *    delivered) > In progress (waiting for club approval, TGF review or payment) > No order.
  *  - Drafts and rejected orders do not count, nor quick orders (quantities without player names);
  *    those are only reported as a number.
+ *  - Store purchases (families buying in Shopify) count too, linked by the Zepto number/name/team
+ *    (modules/shopify/storePlayers.ts); a paid one counts as Ordered.
  *  - Order lines that are not linked to an active roster player (a staff item, a name typed by
  *    hand, a removed player) are listed apart as "To review", never matched by guessing.
  *  - No prices here: coaches see this page. Reads use the signed-in user's client, so row level
@@ -28,13 +30,15 @@ export type PlayerRow = {
   state: PlayerState;
   orderNumber: number | null;
   orderId: string | null;
+  /** Shopify store order (bought by the family), e.g. "#1945", when that is the best one. */
+  storeOrder: string | null;
   step: string; // client step name, e.g. "In Production"
   eta: string; // estimated delivery, e.g. "Jan 18"
   tracking: string | null;
   items: string; // "Home Jersey ×1, Shorts ×1"
 };
 
-export type UnmatchedLine = { orderNumber: number; orderId: string; name: string; items: string };
+export type UnmatchedLine = { orderNumber: number | null; orderId: string | null; storeOrder?: string; name: string; items: string };
 
 export type TeamStatus = {
   players: PlayerRow[];
@@ -71,6 +75,11 @@ const itemList = (m: Map<string, number>) => [...m.entries()].map(([t, q]) => `$
 export async function teamStatus(teamId: string): Promise<TeamStatus> {
   const supabase = await createClient();
   let quickOrders = 0;
+  type StoreRow = {
+    player_id: string | null; state: string; reason: string | null; order_name: string | null; product_title: string;
+    quantity: number; number_text: string | null; name_text: string | null; financial_status: string | null;
+  };
+  let storeRows: StoreRow[] = [];
   const [{ data: players }, { data: orders }] = await Promise.all([
     supabase
       .from("players")
@@ -94,8 +103,14 @@ export async function teamStatus(teamId: string): Promise<TeamStatus> {
       .eq("team_id", teamId)
       .in("status", [...ORDERED, ...IN_PROGRESS])
       .eq("order_type", "quick"),
-  ]).then(([a, b, c]) => {
+    supabase
+      .from("store_sale_players")
+      .select("player_id, state, reason, order_name, product_title, quantity, number_text, name_text, financial_status")
+      .eq("team_id", teamId)
+      .in("state", ["matched", "review"]),
+  ]).then(([a, b, c, d]) => {
     quickOrders = c.count ?? 0;
+    storeRows = (d.data ?? []) as StoreRow[];
     return [a, b] as const;
   });
 
@@ -123,8 +138,51 @@ export async function teamStatus(teamId: string): Promise<TeamStatus> {
     for (const [name, items] of loose) unmatched.push({ orderNumber: o.order_number, orderId: o.id, name, items: itemList(items) });
   }
 
+  // Store purchases (parents buying in Shopify), linked to the player by the Zepto details.
+  type StoreBest = { state: PlayerState; order: string; items: Map<string, number> };
+  const storeBest = new Map<string, StoreBest>();
+  for (const r of storeRows) {
+    if (r.state === "review" || !r.player_id || !roster.has(r.player_id)) {
+      unmatched.push({
+        orderNumber: null,
+        orderId: null,
+        storeOrder: r.order_name ?? "Store order",
+        name: [r.number_text && `#${r.number_text}`, r.name_text].filter(Boolean).join(" ") || "No details",
+        items: `${r.product_title} ×${r.quantity}${r.reason ? ` · ${r.reason}` : ""}`,
+      });
+      continue;
+    }
+    const paid = ["paid", "partially_refunded"].includes(String(r.financial_status ?? ""));
+    const state: PlayerState = paid ? "ordered" : "in_progress";
+    const cur = storeBest.get(r.player_id);
+    if (!cur || RANK[state] > RANK[cur.state]) {
+      storeBest.set(r.player_id, { state, order: r.order_name ?? "Store", items: new Map([[r.product_title, r.quantity]]) });
+    } else if (cur.state === state) {
+      cur.items.set(r.product_title, (cur.items.get(r.product_title) ?? 0) + r.quantity);
+    }
+  }
+
   const rows: PlayerRow[] = (players ?? []).map((p) => {
-    const b = best.get(p.id as string);
+    const sb = storeBest.get(p.id as string);
+    const tb = best.get(p.id as string);
+    // A store purchase wins only when it is further along than the team order.
+    if (sb && (!tb || RANK[sb.state] > RANK[tb.state])) {
+      return {
+        id: p.id as string,
+        name: `${p.first_name} ${p.last_name}`.trim(),
+        number: (p.jersey_number as number | null) ?? null,
+        sizes: { jersey: p.jersey_size ?? null, shorts: p.shorts_size ?? null, socks: p.socks_size ?? null },
+        state: sb.state,
+        orderNumber: null,
+        orderId: null,
+        storeOrder: sb.order,
+        step: sb.state === "ordered" ? "Bought in the store" : "Store payment pending",
+        eta: "—",
+        tracking: null,
+        items: itemList(sb.items),
+      };
+    }
+    const b = tb;
     const prog = b ? orderProgress(b.order) : null;
     return {
       id: p.id as string,
@@ -134,6 +192,7 @@ export async function teamStatus(teamId: string): Promise<TeamStatus> {
       state: b?.state ?? "none",
       orderNumber: b?.order.order_number ?? null,
       orderId: b?.order.id ?? null,
+      storeOrder: null,
       step: prog?.name ?? "—",
       eta: prog ? prog.eta : "—",
       tracking: b?.order.tracking_number ?? null,
@@ -171,7 +230,7 @@ export function statusCsv(rows: PlayerRow[]): string {
   const head = ["Player", "Number", "Jersey", "Shorts", "Socks", "Status", "Order", "Items", "Tracking step", "Estimated delivery", "Tracking number"];
   const body = rows.map((r) =>
     [r.name, r.number ?? "", r.sizes.jersey ?? "", r.sizes.shorts ?? "", r.sizes.socks ?? "", STATE_LABEL[r.state],
-      r.orderNumber ? `TGF-${r.orderNumber}` : "", r.items, r.step, r.eta, r.tracking ?? ""].map(q).join(","),
+      r.orderNumber ? `TGF-${r.orderNumber}` : r.storeOrder ? `Store ${r.storeOrder}` : "", r.items, r.step, r.eta, r.tracking ?? ""].map(q).join(","),
   );
   return "\uFEFF" + [head.map(q).join(","), ...body].join("\r\n");
 }

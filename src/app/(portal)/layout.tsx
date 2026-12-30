@@ -52,6 +52,12 @@ export default async function PortalLayout({ children }: { children: React.React
     if (data) club = { ...data, teamName, seasonName };
   }
 
+  if (session.role === "tgf_admin") {
+    const supabase = await createClient();
+    const { count } = await supabase.from("store_sale_players").select("id", { count: "exact", head: true }).eq("state", "review");
+    if (count) badges["/admin/store-review"] = count;
+  }
+
   return (
     <div className="app">
       <Sidebar role={session.role} name={session.fullName} club={club} badges={badges} />

@@ -512,4 +512,21 @@ select from tests.ok((select transaction_fee = 4.2 from public.team_orders where
                      'TGF sets the transaction fee');
 reset role;
 
+-- Store purchases by player: each role reads only its own club / team; only TGF writes -------
+insert into public.store_sale_players (shopify_order_id, line_id, club_id, team_id, player_id, product_title, state, matched_by) values
+  ('gid://shopify/Order/9001', 'l1', '11111111-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000004',
+   '99999999-0000-0000-0000-000000000004', 'Bundle', 'matched', 'auto'),
+  ('gid://shopify/Order/9001', 'l2', '11111111-0000-0000-0000-000000000001', '33333333-0000-0000-0000-000000000002',
+   null, 'Bundle', 'review', null);
+set role authenticated;
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000004', false);
+select from tests.ok((select count(*) = 1 and bool_and(line_id = 'l1') from public.store_sale_players), 'coach sees only their team store purchases');
+select from tests.no_rows($$update public.store_sale_players set state = 'dismissed' where line_id = 'l1'$$, 'coach cannot change store purchases');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000002', false);
+select from tests.ok((select count(*) = 1 and bool_and(line_id = 'l2') from public.store_sale_players), 'club admin sees only their club store purchases');
+select from tests.no_rows($$update public.store_sale_players set state = 'dismissed' where line_id = 'l2'$$, 'club admin cannot link store purchases');
+select from set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-0000-0000-000000000001', false);
+select from tests.ok((select count(*) = 2 from public.store_sale_players), 'TGF sees every store purchase');
+reset role;
+
 \echo 'All RLS tests passed'

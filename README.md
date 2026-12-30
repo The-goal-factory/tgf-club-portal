@@ -171,7 +171,9 @@ Cómo funciona el conector (`src/modules/shopify`):
   (o al contacto del pedido si el club no tiene admin). Al pagarse, el webhook pasa el pedido a Confirmed.
 - **Ventas en tienda por club:** cada pedido de la tienda se relee de Shopify y se reparte por la
   etiqueta de club de cada producto (precio pagado, sin impuestos ni envío, menos reembolsos;
-  cancelados = 0). Va a `individual_order_clubs` y suma en "Purchased this season" y en la base del cashback. Desde
+  cancelados = 0). Va a `individual_order_clubs`. Además, cada artículo con datos de jugador de Zepto
+  (número, nombre opcional, property "Team" si el club tiene varios equipos) se liga al jugador de la plantilla
+  (`store_sale_players`); lo que no cuadra queda en Admin → Store review y suma en "Purchased this season" y en la base del cashback. Desde
   Cashback, TGF puede importar las ventas pasadas desde una fecha.
 - **Webhooks:** HMAC sobre el cuerpo crudo → se guarda el evento primero (único por entrega y por
   evento) → respuesta 200 inmediata → procesamiento después de responder. Los datos más viejos
