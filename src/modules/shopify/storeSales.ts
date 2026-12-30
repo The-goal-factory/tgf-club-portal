@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shopifyGraphQL } from "./client";
+import { savePlayerLines } from "./storePlayers";
 
 /**
  * Store sales by club: how much of a Shopify store order belongs to each club.
@@ -30,7 +31,9 @@ type OrderNode = {
   lineItems: {
     nodes: {
       id: string;
+      title: string;
       quantity: number;
+      customAttributes: { key: string; value: string | null }[];
       originalTotalSet: Money;
       discountAllocations: { allocatedAmountSet: Money }[];
       product: { id: string; tags: string[] } | null;
@@ -45,7 +48,8 @@ const ORDER_FIELDS = /* GraphQL */ `
   customAttributes { key value }
   lineItems(first: 100) {
     nodes {
-      id quantity
+      id title quantity
+      customAttributes { key value }
       originalTotalSet { shopMoney { amount } }
       discountAllocations { allocatedAmountSet { shopMoney { amount } } }
       product { id tags }
@@ -107,7 +111,12 @@ async function clubTags(db: SupabaseClient): Promise<Map<string, string>> {
 const isTeamOrder = (o: OrderNode) => o.customAttributes.some((a) => a.key === "portal_order_id");
 
 /** Saves one store order and rewrites its per-club rows. Returns what happened. */
-async function saveOrder(db: SupabaseClient, order: OrderNode, tags: Map<string, string>): Promise<string> {
+async function saveOrder(
+  db: SupabaseClient,
+  order: OrderNode,
+  tags: Map<string, string>,
+  rosters?: Parameters<typeof savePlayerLines>[4],
+): Promise<string> {
   if (isTeamOrder(order)) return "team_order";
   const shares = clubShares(order, tags);
   const status = financialStatus(order.displayFinancialStatus);
@@ -146,6 +155,8 @@ async function saveOrder(db: SupabaseClient, order: OrderNode, tags: Map<string,
     );
     if (error) throw error;
   }
+  // Which roster player each club item is for (Zepto number / name / team).
+  await savePlayerLines(db, order, status, tags, rosters);
   return shares.length ? "club_sale" : "no_club_products";
 }
 
@@ -159,6 +170,7 @@ export async function syncStoreOrder(db: SupabaseClient, orderGid: string): Prom
 /** TGF backfill: every store order created on or after `since` (YYYY-MM-DD). */
 export async function importStoreSales(db: SupabaseClient, since: string): Promise<{ orders: number; clubSales: number }> {
   const tags = await clubTags(db);
+  const rosters: Parameters<typeof savePlayerLines>[4] = new Map();
   let after: string | null = null;
   let orders = 0;
   let clubSales = 0;
@@ -167,7 +179,7 @@ export async function importStoreSales(db: SupabaseClient, since: string): Promi
       await shopifyGraphQL(QUERY_ORDERS, { first: 50, after, query: `created_at:>='${since}'` });
     for (const o of data.orders.nodes) {
       orders++;
-      if ((await saveOrder(db, o, tags)) === "club_sale") clubSales++;
+      if ((await saveOrder(db, o, tags, rosters)) === "club_sale") clubSales++;
     }
     if (!data.orders.pageInfo.hasNextPage) break;
     after = data.orders.pageInfo.endCursor;

@@ -22,6 +22,8 @@ const OK_MESSAGES: Record<string, string> = {
   order_deleted: "Draft deleted.",
   status_confirmed: "Order approved. Export it for the factory when you're ready.",
   status_payment_pending: "Order approved and payment link sent. The club sees a Pay now button.",
+  store_assigned: "Purchase linked to the player. It now counts in the club's Player status.",
+  store_dismissed: "Marked as not a player item. It no longer counts per player.",
   status_payment_pending_shopify: "Order approved. Shopify emailed the invoice (products + transaction fee) to the club admin, and the club sees a Pay now button.",
   status_payment_pending_noemail: "Order approved and the Shopify invoice was created, but the email was not sent. Send it from the draft order in Shopify.",
   reordered: "New draft copied from your earlier order at today's prices. Check the sizes (players grow!) and send it.",

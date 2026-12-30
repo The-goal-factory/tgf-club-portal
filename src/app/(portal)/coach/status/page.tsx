@@ -75,7 +75,13 @@ export default async function PlayerStatusPage({ searchParams }: { searchParams:
                 </td>
                 <td><span className={`chip ${TONE[r.state]}`}>{STATE_LABEL[r.state]}</span></td>
                 <td style={{ fontSize: 13 }}>
-                  {r.orderId ? <Link href={`/coach/orders/${r.orderId}`}>TGF-{r.orderNumber}</Link> : "—"}
+                  {r.orderId ? (
+                    <Link href={`/coach/orders/${r.orderId}`}>TGF-{r.orderNumber}</Link>
+                  ) : r.storeOrder ? (
+                    <span>Store {r.storeOrder}</span>
+                  ) : (
+                    "—"
+                  )}
                   {r.items && <div className="muted">{r.items}</div>}
                 </td>
                 <td style={{ fontSize: 13 }}>
@@ -99,14 +105,17 @@ export default async function PlayerStatusPage({ searchParams }: { searchParams:
         <section className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <p className="eyebrow" style={{ margin: 0 }}>To review · {status.unmatched.length}</p>
           <p className="muted" style={{ margin: 0 }}>
-            These order lines are not linked to a player on the roster (typed by hand, staff items or removed players), so
-            they are not counted above. Check them before contacting a player.
+            These items are not linked to a player on the roster yet (typed by hand, a store purchase with a number or name
+            that does not match, or a removed player), so they are not counted above. The Goal Factory reviews store
+            purchases; check the rest before contacting a player.
           </p>
           <div className="tblwrap"><table><tbody>
             {status.unmatched.map((u, i) => (
               <tr key={`${u.orderId}-${i}`}>
                 <td><b>{u.name}</b></td>
-                <td><Link href={`/coach/orders/${u.orderId}`}>TGF-{u.orderNumber}</Link></td>
+                <td>
+                  {u.orderId ? <Link href={`/coach/orders/${u.orderId}`}>TGF-{u.orderNumber}</Link> : <span>Store {u.storeOrder}</span>}
+                </td>
                 <td className="muted" style={{ fontSize: 13 }}>{u.items}</td>
               </tr>
             ))}
