@@ -194,3 +194,13 @@ export async function processPendingWebhooks(limit = 50): Promise<number> {
 export async function importStoreSalesSince(since: string) {
   return importStoreSales(createAdminClient(), since);
 }
+
+/** For the TGF Shopify page: events still waiting (failed or cut off) and the last one processed. */
+export async function webhookSyncStatus(): Promise<{ pending: number; lastProcessedAt: string | null }> {
+  const db = createAdminClient();
+  const [{ count }, { data }] = await Promise.all([
+    db.from("webhook_events").select("id", { count: "exact", head: true }).is("processed_at", null).lt("attempts", 5),
+    db.from("webhook_events").select("processed_at").not("processed_at", "is", null).order("processed_at", { ascending: false }).limit(1),
+  ]);
+  return { pending: count ?? 0, lastProcessedAt: (data?.[0]?.processed_at as string | undefined) ?? null };
+}
