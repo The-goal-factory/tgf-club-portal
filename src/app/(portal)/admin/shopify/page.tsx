@@ -2,7 +2,8 @@ import { Icon } from "@/components/Icon";
 import { Notice } from "@/components/Notice";
 import { requireRole } from "@/modules/auth/session";
 import { getShopifyStatus } from "@/modules/shopify/connect";
-import { connectShopifyAction } from "./actions";
+import { webhookSyncStatus } from "@/modules/shopify/webhooks";
+import { connectShopifyAction, retryWebhooksAction } from "./actions";
 
 const Mark = ({ ok }: { ok: boolean }) => (
   <span className={`chip ${ok ? "chip--ok" : "chip--warn"}`}>
@@ -19,6 +20,7 @@ export default async function ShopifyPage({
   await requireRole("tgf_admin");
   const { ok, error, count } = await searchParams;
   const s = await getShopifyStatus();
+  const { pending, lastProcessedAt: lastSync } = await webhookSyncStatus();
   const scopesOk = s.scopes?.every((x) => x.granted) ?? false;
   const hooksOk = s.webhooks?.every((x) => x.ok) ?? false;
   const ready = s.connected && scopesOk && hooksOk;
@@ -85,6 +87,23 @@ export default async function ShopifyPage({
           )}
         </section>
       )}
+
+      <section className="card" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <div>
+          <p className="eyebrow" style={{ margin: 0 }}>Sync</p>
+          <b>{pending ? `${pending} Shopify ${pending === 1 ? "event" : "events"} waiting to be processed` : "Everything from Shopify is processed"}</b>
+          <br />
+          <small className="muted">
+            Last event processed: {lastSync ? new Date(lastSync).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "none yet"}.
+            Failed events are retried every night; you can also retry them now.
+          </small>
+        </div>
+        {!!pending && (
+          <form action={retryWebhooksAction}>
+            <button className="btn" type="submit">Retry now</button>
+          </form>
+        )}
+      </section>
 
       {s.webhooks && (
         <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>

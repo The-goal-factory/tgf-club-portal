@@ -8,6 +8,8 @@ import { listOrders } from "@/modules/orders/queries";
 import { orderProgress, productionSegments } from "@/modules/orders/progress";
 import { STATUS_LABEL } from "@/modules/orders/status";
 import { getClubSpend } from "@/modules/analytics/spend";
+import { getClub } from "@/modules/clubs/queries";
+import { teamsPhoto } from "@/modules/clubs/photos";
 
 const CLOSED = ["delivered", "rejected"];
 
@@ -15,7 +17,8 @@ const CLOSED = ["delivered", "rejected"];
 export default async function ClubTeams() {
   const session = await requireRole("club_admin");
   const clubId = session.clubId ?? "";
-  const [teams, coaches, orders, spend] = await Promise.all([
+  const [club, teams, coaches, orders, spend] = await Promise.all([
+    getClub(clubId),
     listTeams(clubId),
     listCoaches(clubId),
     listOrders({ clubId }),
@@ -32,6 +35,16 @@ export default async function ClubTeams() {
         <h1 className="h" style={{ fontSize: 56, marginTop: 10 }}>Teams</h1>
         <p className="muted" style={{ margin: "12px 0 0" }}>Open a team to see its orders, roster and coach.</p>
       </header>
+
+      {(() => {
+        const photo = teamsPhoto(club?.slug);
+        return (
+          <div className="teams-banner">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.src} alt={`${club?.name ?? "Club"} teams`} style={{ objectPosition: photo.position }} />
+          </div>
+        );
+      })()}
 
       <div className="g" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 24 }}>
         {teams.map((t) => {

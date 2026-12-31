@@ -62,6 +62,13 @@ export function Notice({ ok, error, count }: { ok?: string; error?: string; coun
       </p>
     );
   }
+  if (ok === "webhooks_retried") {
+    return (
+      <p className="card" role="status">
+        {count && count !== "0" ? `${count} Shopify events processed again.` : "Nothing was waiting to be processed."}
+      </p>
+    );
+  }
   if (ok === "shopify_connected") {
     return (
       <p className="card" role="status">
